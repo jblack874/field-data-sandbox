@@ -1,0 +1,3734 @@
+# FIELD DATA SANDBOX — CALCULATED TAGS, MULTI-AXIS TRENDING, STATE LOGIC AND ENGINEERING DEVELOPMENT ENVIRONMENT
+
+## MASTER OVERNIGHT IMPLEMENTATION DIRECTIVE
+
+Repository
+https://github.com/jblack874/field-data-sandbox
+
+Target branch
+main
+
+Proposed feature branch
+feature/calculated-tags-engineering-workbench
+
+Proposed release
+Field Data Sandbox v0.2.0 — Engineering Workbench
+
+You are authorized to inspect, develop, implement, test, commit, push and
+open pull requests for the functionality described below.
+
+Do not merge into main without my explicit approval.
+
+Work autonomously throughout this assignment. Exercise independent
+engineering judgment, resolve routine implementation decisions yourself,
+and avoid stopping for unnecessary confirmation.
+
+The objective is a functioning application with demonstrable engineering
+capabilities.
+
+I want to wake up tomorrow morning, open VS Code, execute the application,
+and begin writing my own calculated tags, developing surveillance logic,
+building multi-axis trends and evaluating equipment states directly within
+the browser.
+
+=======================================================================
+1. PRODUCT VISION
+=======================================================================
+
+I am a production engineer developing a synthetic oil and gas SCADA
+environment for engineering analysis, production optimization, artificial
+lift surveillance, equipment diagnostics, exception identification and
+algorithm development.
+
+The existing application is operational on my Windows laptop.
+
+The application currently provides synthetic sales meters, rod lift
+controllers, compressors, historical measurements, trend visualization,
+API access and initial detection functionality.
+
+The next development milestone is to provide an engineering workspace
+within the SCADA application itself.
+
+I want the ability to:
+
+1. Select raw equipment measurements.
+2. Write custom engineering equations.
+3. Create persistent calculated tags.
+4. Use calculated tags as inputs to additional calculated tags.
+5. Apply mathematical, statistical and time-series functions.
+6. Define equipment states using custom code.
+7. Define thresholds, hysteresis, smoothing and persistence rules.
+8. Visualize calculated equipment states directly on trend charts.
+9. Overlay multiple measurements and calculations on a common graph.
+10. Configure multiple independent Y-axes on a common X-axis.
+11. Develop and test algorithms against historical data.
+12. Observe calculations updating during simulated live operation.
+13. Publish experimental calculations into an isolated Beta environment.
+14. Submit calculation revisions for GitHub review.
+15. Promote approved calculation revisions into Production.
+16. Roll back to previous approved calculation versions.
+17. Build reusable engineering templates across multiple wells.
+18. Develop a library of at least 200 selectable calculation templates.
+19. Access contextual documentation through interactive tooltips.
+20. Eventually connect these capabilities to my independent Python
+    surveillance engine.
+
+The intended user is a technically capable production engineer who
+understands equipment behavior, operational data, engineering equations,
+SCADA trends and basic programming.
+
+The user should be able to develop sophisticated engineering calculations
+without repeatedly editing the application's underlying source code.
+
+=======================================================================
+2. EXISTING ENVIRONMENT AND PRESERVATION REQUIREMENTS
+=======================================================================
+
+My current working environment includes:
+
+- Windows 11 ARM64
+- Snapdragon X processor
+- Approximately 16 GB physical RAM
+- Python 3.14
+- Windows PowerShell
+- Visual Studio Code
+- Git
+- Existing Python virtual environment
+- Local FastAPI application
+- Existing browser-based trend dashboard
+- Existing Apache ECharts integration
+
+The repository is installed locally at:
+
+C:\Users\joebl\field-data-sandbox
+
+The following execution command has successfully started the application:
+
+Set-Location "$HOME\field-data-sandbox"
+
+.\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8001 --no-access-log
+
+The operating dashboard is accessible at:
+
+http://127.0.0.1:8001
+
+The current installation has successfully demonstrated:
+
+- API initialization
+- Authentication
+- Equipment discovery
+- Historical data retrieval
+- Interactive chart rendering
+- Seven-day sample data
+- 672 fifteen-minute observations for an individual device
+- Cross-device equipment overlays
+- Sales meter trends
+- Rod lift controller trends
+- Compressor trends
+- Synchronized chart tooltips
+
+Inspect the latest repository state before implementation.
+
+Review at minimum:
+
+- README.md
+- STRUCTURE.md
+- app.py
+- static/index.html
+- config/devices.json
+- config/tags.json
+- gen_data.py
+- make_sample.py
+- validate_data.py
+- requirements.txt
+- run.bat
+- detectors/
+- tests/
+- Existing development branches and outstanding changes
+
+Preserve existing functionality and unrelated work.
+
+Do not:
+
+- Delete my virtual environment.
+- Overwrite my local synthetic datasets.
+- Interrupt a running development server.
+- Replace my installed Python version.
+- Change Windows execution policies.
+- Introduce unnecessary infrastructure.
+- Require Oracle or external database services.
+- Require cloud hosting.
+- Introduce paid dependencies.
+- Commit runtime credentials.
+- Commit generated datasets.
+- Read or expose the hidden answer_key directory.
+- Modify unrelated research repositories.
+- Rewrite the application from scratch without a demonstrated
+  technical necessity.
+
+Use isolated development copies and temporary test datasets where needed.
+
+Maintain compatibility with the existing application architecture.
+
+=======================================================================
+3. DEVELOPMENT PRIORITIES
+=======================================================================
+
+Organize implementation using the following priorities.
+
+P0 — Core engineering functionality
+
+- In-browser calculation editor
+- User-defined calculated tags
+- Mathematical expression engine
+- Chained calculated tags
+- Rolling functions
+- Absolute and signed deltas
+- Persistent calculation definitions
+- Immediate chart previews
+- Multiple independent chart axes
+- State determination within custom code
+- Hysteresis and persistence
+- State visualization directly on trend charts
+
+P1 — Engineering productivity
+
+- Complete 200-template calculation library
+- Searchable function browser
+- Interactive tooltips
+- Reusable equipment templates
+- Historical backtesting
+- Saved chart configurations
+- Calculation version history
+- Alarm management
+- Synthetic live-data playback
+- Multi-well calculation deployment
+
+P2 — Controlled development and integration
+
+- Isolated Beta calculation environment
+- Production calculation registry
+- GitHub pull request integration
+- Approved production promotion
+- Rollback
+- Python API integration
+- Performance optimization
+- Advanced analytics
+
+All three priorities are requested.
+
+Implement working vertical functionality before expanding secondary
+infrastructure.
+
+If the work requires multiple pull requests, organize them into coherent,
+independently testable milestones and continue implementing the remaining
+scope.
+
+=======================================================================
+4. APPLICATION NAVIGATION AND USER INTERFACE
+=======================================================================
+
+Preserve the existing dashboard's visual identity.
+
+Add a primary navigation system containing:
+
+- Trends
+- Calculated Tags
+- Formula Library
+- State Logic
+- Alarms
+- Backtesting
+- Engineering Workspace
+- Beta
+- Deployment History
+- Settings
+
+Provide an efficient engineering-oriented interface.
+
+Maintain:
+
+- Existing light and dark themes
+- Responsive layouts
+- Keyboard navigation
+- Readable measurement labels
+- Clear engineering units
+- Compact information density
+- Existing device relationships
+- Existing CSV export functionality
+
+Add the following dashboard actions:
+
+[+ Add Measurement]
+[+ Calculated Tag]
+[+ Add Axis]
+[+ Add Graph]
+[+ State Overlay]
+[Formula Library]
+[Save Layout]
+[Backtest]
+[Publish to Beta]
+
+Avoid unnecessary navigation away from the active trend.
+
+The engineer should be able to create and evaluate calculations while
+keeping the relevant equipment measurements visible.
+
+=======================================================================
+5. CALCULATED TAG EDITOR
+=======================================================================
+
+Implement two complementary authoring interfaces.
+
+MODE A — VISUAL FORMULA BUILDER
+
+Provide:
+
+- Searchable equipment selector
+- Searchable tag selector
+- Measurement autocomplete
+- Calculated tag selector
+- Add operator controls
+- Mathematical function selector
+- Time-window selector
+- Constant and parameter entry
+- Conditional expression builder
+- Formula validation
+- Engineering unit selection
+- Live calculation preview
+- Save calculation
+- Add calculation to active graph
+
+MODE B — ADVANCED CODE EDITOR
+
+Provide an embedded, multiline engineering code editor.
+
+Prefer a lightweight, locally hosted editor component compatible with
+the existing architecture.
+
+Support:
+
+- Syntax highlighting
+- Line numbers
+- Comments
+- Autocomplete
+- Function signatures
+- Inline documentation
+- Variable assignments
+- Multiple named outputs
+- Reusable function definitions
+- Nested calculations
+- Conditional logic
+- Equipment-state definitions
+- Hysteresis rules
+- Alarm definitions
+- Configurable parameters
+- Dependency inspection
+- Syntax validation
+- Runtime diagnostics
+- Error location identification
+- Undo and redo
+- Find and replace
+- Code formatting
+- Save draft
+- Duplicate calculation
+- Revision comparison
+
+Provide the ability to split the workspace horizontally or vertically.
+
+One side should contain the code editor.
+
+The other side should contain an interactive chart showing the resulting
+calculation against actual synthetic historical measurements.
+
+The calculation should be testable without saving or publishing it.
+
+=======================================================================
+6. CALCULATION LANGUAGE
+=======================================================================
+
+Implement a restricted Python-style engineering expression language.
+
+Support intuitive mathematical syntax and multiline calculation logic.
+
+Do not expose unrestricted Python execution.
+
+Example of the intended user experience:
+
+# Bind source measurements
+
+TP = tag("20001", "F7")
+CP = tag("20001", "F8")
+
+# Calculate tubing-casing pressure differential
+
+DP = TP - CP
+
+# Rolling calculations
+
+DP_MA_1H = rolling_avg(DP, "1h")
+DP_MA_6H = rolling_avg(DP, "6h")
+DP_MA_24H = rolling_avg(DP, "24h")
+
+# Absolute deviation from rolling baseline
+
+DP_DEVIATION = abs(DP - DP_MA_24H)
+
+# Directional change in rolling average
+
+DP_CHANGE = DP_MA_6H - lag(DP_MA_6H, "6h")
+
+# Magnitude of rolling-average change
+
+DP_ABS_CHANGE = abs(DP_CHANGE)
+
+# Difference between fast and slow rolling averages
+
+DP_MA_SPREAD = DP_MA_1H - DP_MA_24H
+
+# Publish independently addressable outputs
+
+output("DP", DP, unit="psi")
+output("DP_MA_1H", DP_MA_1H, unit="psi")
+output("DP_MA_6H", DP_MA_6H, unit="psi")
+output("DP_MA_24H", DP_MA_24H, unit="psi")
+output("DP_DEVIATION", DP_DEVIATION, unit="psi")
+output("DP_CHANGE", DP_CHANGE, unit="psi")
+output("DP_ABS_CHANGE", DP_ABS_CHANGE, unit="psi")
+output("DP_MA_SPREAD", DP_MA_SPREAD, unit="psi")
+
+Each output must become independently:
+
+- Addressable
+- Searchable
+- Trendable
+- Exportable
+- Reusable
+- Version controlled
+- Available through the sandbox API
+- Eligible for additional calculations
+- Eligible for state determination
+- Eligible for alarm evaluation
+
+Provide an intuitive mechanism for mapping human-readable variable names
+to stable equipment and measurement identifiers.
+
+Users should never have to memorize F1, F2, F3, etc.
+
+=======================================================================
+7. CALCULATED TAG METADATA
+=======================================================================
+
+Each calculated tag should support:
+
+- Stable unique identifier
+- Display name
+- Variable name
+- Description
+- Engineering units
+- Equipment association
+- Source measurements
+- Source calculated tags
+- Formula or code definition
+- User-defined constants
+- Calculation interval
+- Aggregation method
+- Missing-data policy
+- Required historical lookback
+- Minimum valid observation count
+- Display precision
+- Numeric truncation settings
+- Default chart color
+- Default chart axis
+- Default chart style
+- Associated state logic
+- Associated alarm logic
+- Author
+- Creation timestamp
+- Last modification timestamp
+- Revision number
+- Deployment status
+- Validation status
+- Dependency list
+- Downstream dependent tags
+- GitHub revision reference where applicable
+
+Allow an engineer to inspect the complete dependency chain of any
+calculated tag.
+
+Example:
+
+Tubing Pressure
+Casing Pressure
+    → Pressure Differential
+        → Six-Hour Rolling Average
+            → Absolute Rolling Average Change
+                → Equipment State
+                    → Investigation Alarm
+
+Prevent circular dependencies.
+
+Recalculate affected downstream tags when an upstream calculation changes.
+
+Preserve the previous approved calculation revision until a replacement
+is explicitly promoted.
+
+=======================================================================
+8. BUILT-IN FUNCTION ENGINE
+=======================================================================
+
+Implement a documented function registry.
+
+Every function used in the formula library below must have a working,
+tested implementation.
+
+Support at minimum the following categories.
+
+ARITHMETIC
+
+- Addition
+- Subtraction
+- Multiplication
+- Division
+- Exponentiation
+- Modulo
+- Parentheses
+- Unary positive and negative operators
+
+MATHEMATICAL FUNCTIONS
+
+abs()
+min()
+max()
+sqrt()
+pow()
+exp()
+log()
+log10()
+round()
+trunc()
+floor()
+ceil()
+sign()
+clip()
+safe_div()
+between()
+
+STATISTICAL FUNCTIONS
+
+rolling_avg()
+rolling_median()
+rolling_min()
+rolling_max()
+rolling_sum()
+rolling_std()
+rolling_var()
+rolling_range()
+rolling_percentile()
+rolling_iqr()
+rolling_mad()
+rolling_count()
+rolling_corr()
+rolling_cov()
+rolling_zscore()
+rolling_rms()
+rolling_slope()
+rolling_cv()
+
+TIME-SERIES FUNCTIONS
+
+lag()
+delta()
+abs_delta()
+pct_change()
+rate_of_change()
+moving_average()
+ema()
+time_weighted_avg()
+cumulative_sum()
+integrate_rate()
+duration()
+elapsed_since()
+consecutive_count()
+rolling_true_fraction()
+rolling_event_count()
+resample()
+previous_contract_day()
+coverage()
+age()
+is_stale()
+is_missing()
+is_valid()
+is_finite()
+
+CONDITIONAL FUNCTIONS
+
+IF()
+AND
+OR
+NOT
+==
+!=
+>
+<
+>=
+<=
+coalesce()
+rising_edge()
+falling_edge()
+changed()
+hold_for()
+hysteresis()
+debounce()
+state()
+alarm()
+
+Permit equivalent function aliases where they improve usability.
+
+Document which functions are pointwise, rolling, stateful, cumulative,
+aggregating or event-generating.
+
+All window functions should support time-duration arguments.
+
+Examples:
+
+"15m"
+"30m"
+"1h"
+"2h"
+"6h"
+"12h"
+"24h"
+"48h"
+"72h"
+"7d"
+"14d"
+"30d"
+"90d"
+
+Allow users to define custom durations.
+
+Window size must be independent of visible chart width.
+
+A 24-hour moving average remains a 24-hour moving average when the user
+zooms into a 30-minute chart window.
+
+=======================================================================
+9. SELECTABLE ENGINEERING FORMULA LIBRARY — 200 TEMPLATES
+=======================================================================
+
+Implement a searchable, selectable library containing at least the
+following 200 distinct engineering calculation templates.
+
+Each template must be functional.
+
+Do not deliver a list of formula names with unimplemented expressions.
+
+Provide a unique template ID, category, display name, mathematical
+expression, description, supported inputs, output units, required history,
+editable parameters, applicable equipment types and a worked example.
+
+Clicking a template should instantiate it in the calculation editor.
+
+Allow the user to modify it before saving.
+
+Provide favorites, recently used formulas, search, categories and filters.
+
+Templates should support rebinding to different compatible equipment.
+
+-----------------------------------------------------------------------
+9.1 STANDARD VARIABLE DEFINITIONS
+-----------------------------------------------------------------------
+
+Use the following aliases for the catalog.
+
+Map them to the repository's actual configuration.
+
+SALES METER
+
+MDP      = MTR.F1   Differential Pressure, inH2O
+MP       = MTR.F2   Static Pressure, PSIA
+MT       = MTR.F3   Flow Temperature, degF
+Q        = MTR.F4   Flow Rate, MCF/D
+VY       = MTR.F5   Yesterday's Volume, MCF
+VB       = MTR.F6   Battery Voltage, V
+FLOW     = MTR.S1   Flow Status
+LOWBAT   = MTR.B1   Low Battery Alarm
+
+ROD LIFT CONTROLLER
+
+SPM      = POC.F1   Pump Speed, strokes/min
+RUN      = POC.F2   Runtime, percent
+PEAK     = POC.F3   Peak Rod Load, lbf
+MINLOAD  = POC.F4   Minimum Rod Load, lbf
+FILL     = POC.F5   Pump Fillage, percent
+AMPS     = POC.F6   Motor Current, A
+TP       = POC.F7   Tubing Pressure, PSIG
+CP       = POC.F8   Casing Pressure, PSIG
+WELL     = POC.S1   Well State
+MODE     = POC.S2   Control Mode
+LOADALM  = POC.B1   Load Alarm
+
+COMPRESSOR
+
+SUC      = CMP.F1   Suction Pressure, PSIG
+DIS      = CMP.F2   Discharge Pressure, PSIG
+DT       = CMP.F3   Discharge Temperature, degF
+RPM      = CMP.F4   Engine Speed, RPM
+OILP     = CMP.F5   Oil Pressure, PSIG
+OT       = CMP.F6   Oil Temperature, degF
+CT       = CMP.F7   Coolant Temperature, degF
+VIB      = CMP.F8   Frame Vibration, g
+UNIT     = CMP.S1   Unit Status
+CODE     = CMP.S2   Shutdown Code
+ESD      = CMP.B1   ESD Active
+
+DERIVED ALIASES AND PARAMETERS
+
+DP       = TP - CP
+LOADSPAN = PEAK - MINLOAD
+PATM     = User-configurable atmospheric pressure, default 14.7 psi
+RATIO    = safe_div(DIS + PATM, SUC + PATM)
+QBASE    = rolling_avg(Q, "7d")
+X        = User-selected numeric stream
+Y        = Second compatible numeric stream
+B        = User-selected Boolean stream
+L        = User-defined lower threshold
+H        = User-defined upper threshold
+K        = User-defined numeric constant
+EPS      = User-defined tolerance
+G        = User-selected compatible equipment group
+
+Derived aliases must resolve automatically through actual calculation
+dependencies.
+
+All fixed thresholds below are editable synthetic demonstration values.
+
+Do not represent them as validated industrial operating limits.
+
+-----------------------------------------------------------------------
+CATEGORY 01 — PRESSURE ENGINEERING AND DIFFERENTIALS
+-----------------------------------------------------------------------
+
+001 | Tubing-Casing Differential
+      TP - CP
+      Unit: psi
+
+002 | Casing-Tubing Differential
+      CP - TP
+      Unit: psi
+
+003 | Absolute Tubing-Casing Differential
+      abs(TP - CP)
+      Unit: psi
+
+004 | Tubing Absolute Pressure
+      TP + PATM
+      Unit: PSIA
+
+005 | Casing Absolute Pressure
+      CP + PATM
+      Unit: PSIA
+
+006 | Absolute Tubing-to-Casing Pressure Ratio
+      safe_div(TP + PATM, CP + PATM)
+      Unit: ratio
+
+007 | Absolute Casing-to-Tubing Pressure Ratio
+      safe_div(CP + PATM, TP + PATM)
+      Unit: ratio
+
+008 | Tubing-Casing Midpoint
+      (TP + CP) / 2
+      Unit: PSIG
+
+009 | Tubing Pressure Hourly Change
+      delta(TP, "1h")
+      Unit: psi
+
+010 | Casing Pressure Hourly Change
+      delta(CP, "1h")
+      Unit: psi
+
+011 | Differential Pressure Hourly Change
+      delta(DP, "1h")
+      Unit: psi
+
+012 | Differential Pressure Absolute Hourly Change
+      abs_delta(DP, "1h")
+      Unit: psi
+
+013 | Tubing Pressure Six-Hour Average
+      rolling_avg(TP, "6h")
+      Unit: PSIG
+
+014 | Casing Pressure Six-Hour Average
+      rolling_avg(CP, "6h")
+      Unit: PSIG
+
+015 | Differential Pressure Six-Hour Average
+      rolling_avg(DP, "6h")
+      Unit: psi
+
+016 | Differential Pressure Twenty-Four-Hour Average
+      rolling_avg(DP, "24h")
+      Unit: psi
+
+017 | Differential Pressure Fast-Slow Spread
+      rolling_avg(DP, "1h") - rolling_avg(DP, "24h")
+      Unit: psi
+
+018 | Differential Pressure Absolute Baseline Deviation
+      abs(DP - rolling_avg(DP, "24h"))
+      Unit: psi
+
+019 | Differential Pressure Average Change
+      delta(rolling_avg(DP, "6h"), "6h")
+      Unit: psi
+
+020 | Differential Pressure Absolute Average Change
+      abs_delta(rolling_avg(DP, "6h"), "6h")
+      Unit: psi
+
+-----------------------------------------------------------------------
+CATEGORY 02 — PRODUCTION RATE AND VOLUME SURVEILLANCE
+-----------------------------------------------------------------------
+
+021 | Hourly Equivalent Gas Rate
+      Q / 24
+      Unit: MCF/hour
+
+022 | Fifteen-Minute Equivalent Gas Volume
+      Q / 96
+      Unit: MCF per nominal fifteen-minute interval
+
+023 | One-Hour Production Average
+      rolling_avg(Q, "1h")
+      Unit: MCF/D
+
+024 | Six-Hour Production Average
+      rolling_avg(Q, "6h")
+      Unit: MCF/D
+
+025 | Twenty-Four-Hour Production Average
+      rolling_avg(Q, "24h")
+      Unit: MCF/D
+
+026 | Seventy-Two-Hour Production Average
+      rolling_avg(Q, "72h")
+      Unit: MCF/D
+
+027 | Seven-Day Production Baseline
+      rolling_avg(Q, "7d")
+      Unit: MCF/D
+
+028 | Fourteen-Day Production Baseline
+      rolling_avg(Q, "14d")
+      Unit: MCF/D
+
+029 | Thirty-Day Production Baseline
+      rolling_avg(Q, "30d")
+      Unit: MCF/D
+
+030 | Production Change Since Yesterday
+      delta(Q, "24h")
+      Unit: MCF/D
+
+031 | Twenty-Four-Hour Production Change Percent
+      pct_change(Q, "24h")
+      Unit: percent
+
+032 | Seven-Day Production Change Percent
+      pct_change(Q, "7d")
+      Unit: percent
+
+033 | Production Shortfall Rate
+      max(0, QBASE - Q)
+      Unit: MCF/D
+
+034 | Production Shortfall Percent
+      100 * safe_div(max(0, QBASE - Q), QBASE)
+      Unit: percent
+
+035 | Production Above Baseline
+      max(0, Q - QBASE)
+      Unit: MCF/D
+
+036 | Production Performance Index
+      100 * safe_div(Q, QBASE)
+      Unit: percent
+
+037 | Estimated Trailing Day Gas Volume
+      integrate_rate(Q, "24h", "day")
+      Unit: MCF
+
+038 | Estimated Trailing Week Gas Volume
+      integrate_rate(Q, "7d", "day")
+      Unit: MCF
+
+039 | Estimated Trailing Day Production Shortfall
+      integrate_rate(max(0, QBASE - Q), "24h", "day")
+      Unit: MCF
+
+040 | Estimated Trailing Week Production Shortfall
+      integrate_rate(max(0, QBASE - Q), "7d", "day")
+      Unit: MCF
+
+Production shortfall calculations are baseline-relative estimates.
+Do not label them as measured deferred production.
+
+-----------------------------------------------------------------------
+CATEGORY 03 — SALES METER AND MEASUREMENT DIAGNOSTICS
+-----------------------------------------------------------------------
+
+041 | Meter Differential Pressure Hourly Average
+      rolling_avg(MDP, "1h")
+      Unit: inH2O
+
+042 | Meter Differential Pressure Volatility
+      rolling_std(MDP, "6h")
+      Unit: inH2O
+
+043 | Meter Static Pressure Volatility
+      rolling_std(MP, "6h")
+      Unit: psi
+
+044 | Meter Static Pressure Daily Range
+      rolling_range(MP, "24h")
+      Unit: psi
+
+045 | Meter Static Pressure Daily Change
+      delta(MP, "24h")
+      Unit: psi
+
+046 | Meter Pressure Relative Deviation
+      100 * safe_div(MP - rolling_avg(MP, "24h"),
+                     rolling_avg(MP, "24h"))
+      Unit: percent
+
+047 | Meter Differential Pressure Range
+      rolling_range(MDP, "6h")
+      Unit: inH2O
+
+048 | Meter Flow Temperature Daily Range
+      rolling_range(MT, "24h")
+      Unit: delta degF
+
+049 | Meter Flow Temperature Baseline Deviation
+      MT - rolling_avg(MT, "24h")
+      Unit: delta degF
+
+050 | Meter Flow Temperature Celsius
+      (MT - 32) * 5 / 9
+      Unit: degC
+
+051 | Meter Flow Temperature Absolute
+      MT + 459.67
+      Unit: degR
+
+052 | Meter Battery Daily Minimum
+      rolling_min(VB, "24h")
+      Unit: V
+
+053 | Meter Battery Daily Change
+      delta(VB, "24h")
+      Unit: V
+
+054 | Meter Battery Weekly Change
+      delta(VB, "7d")
+      Unit: V
+
+055 | Meter Battery Margin
+      VB - 12.2
+      Unit: V
+
+056 | Meter Battery Low Indicator
+      VB < 12.2
+      Unit: Boolean
+
+057 | Meter Flow Status Indicator
+      FLOW == "FLOWING"
+      Unit: Boolean
+
+058 | Meter Zero-Flow Duration
+      duration(Q <= EPS, "24h")
+      Unit: hours
+
+059 | Meter Potential Flatline
+      rolling_range(Q, "6h") <= EPS
+      Unit: Boolean
+
+060 | Meter Flow-Differential Pressure Correlation
+      rolling_corr(Q, MDP, "24h")
+      Unit: correlation coefficient
+
+-----------------------------------------------------------------------
+CATEGORY 04 — ARTIFICIAL LIFT AND ROD PUMP SURVEILLANCE
+-----------------------------------------------------------------------
+
+061 | Rod Load Span
+      PEAK - MINLOAD
+      Unit: lbf
+
+062 | Rod Load Midpoint
+      (PEAK + MINLOAD) / 2
+      Unit: lbf
+
+063 | Rod Load Peak-to-Minimum Ratio
+      safe_div(PEAK, MINLOAD)
+      Unit: ratio
+
+064 | Rod Load Span Fraction
+      100 * safe_div(LOADSPAN, PEAK)
+      Unit: percent
+
+065 | Peak Rod Load Daily Average
+      rolling_avg(PEAK, "24h")
+      Unit: lbf
+
+066 | Minimum Rod Load Daily Average
+      rolling_avg(MINLOAD, "24h")
+      Unit: lbf
+
+067 | Rod Load Span Baseline Deviation
+      LOADSPAN - rolling_avg(LOADSPAN, "24h")
+      Unit: lbf
+
+068 | Rod Load Span Volatility
+      rolling_std(LOADSPAN, "6h")
+      Unit: lbf
+
+069 | Pump Fillage Deficit
+      100 - FILL
+      Unit: percentage points
+
+070 | Pump Fillage Six-Hour Average
+      rolling_avg(FILL, "6h")
+      Unit: percent
+
+071 | Pump Fillage Daily Change
+      delta(FILL, "24h")
+      Unit: percentage points
+
+072 | Pump Fillage Daily Minimum
+      rolling_min(FILL, "24h")
+      Unit: percent
+
+073 | Low Fillage Duration
+      duration(FILL < 70, "24h")
+      Unit: hours
+
+074 | Estimated Runtime Equivalent
+      RUN * 24 / 100
+      Unit: equivalent hours/day
+
+075 | Estimated Nonrunning Time Equivalent
+      (100 - RUN) * 24 / 100
+      Unit: equivalent hours/day
+
+076 | Effective Stroke Rate Proxy
+      SPM * RUN / 100
+      Unit: effective strokes/min
+
+077 | Estimated Daily Stroke Count
+      SPM * 1440 * RUN / 100
+      Unit: estimated strokes/day
+
+078 | Fillage-Adjusted Stroke Rate Proxy
+      SPM * RUN / 100 * FILL / 100
+      Unit: equivalent filled strokes/min
+
+079 | Motor Current Per Stroke Rate
+      safe_div(AMPS, SPM)
+      Unit: A per SPM
+
+080 | Motor Current Baseline Deviation
+      AMPS - rolling_avg(AMPS, "24h")
+      Unit: A
+
+Document that stroke-rate proxies are not calculated pump displacement,
+fluid production or volumetric efficiency.
+
+-----------------------------------------------------------------------
+CATEGORY 05 — COMPRESSOR ENGINEERING AND RELIABILITY
+-----------------------------------------------------------------------
+
+081 | Compressor Pressure Increase
+      DIS - SUC
+      Unit: psi
+
+082 | Compressor Absolute Pressure Ratio
+      safe_div(DIS + PATM, SUC + PATM)
+      Unit: ratio
+
+083 | Compressor Suction Absolute Pressure
+      SUC + PATM
+      Unit: PSIA
+
+084 | Compressor Discharge Absolute Pressure
+      DIS + PATM
+      Unit: PSIA
+
+085 | Compressor Ratio Daily Average
+      rolling_avg(RATIO, "24h")
+      Unit: ratio
+
+086 | Compressor Ratio Baseline Deviation
+      RATIO - rolling_avg(RATIO, "24h")
+      Unit: ratio
+
+087 | Suction Pressure Hourly Change
+      delta(SUC, "1h")
+      Unit: psi
+
+088 | Discharge Pressure Hourly Change
+      delta(DIS, "1h")
+      Unit: psi
+
+089 | Compression Pressure Increase Volatility
+      rolling_std(DIS - SUC, "6h")
+      Unit: psi
+
+090 | Discharge Temperature Hourly Change
+      delta(DT, "1h")
+      Unit: delta degF
+
+091 | Discharge Temperature Daily Deviation
+      DT - rolling_avg(DT, "24h")
+      Unit: delta degF
+
+092 | Oil-Coolant Temperature Differential
+      OT - CT
+      Unit: delta degF
+
+093 | Discharge-Coolant Temperature Differential
+      DT - CT
+      Unit: delta degF
+
+094 | Engine Speed Variability
+      rolling_std(RPM, "6h")
+      Unit: RPM
+
+095 | Oil Pressure Daily Minimum
+      rolling_min(OILP, "24h")
+      Unit: PSIG
+
+096 | Oil Pressure Baseline Deviation
+      OILP - rolling_avg(OILP, "24h")
+      Unit: psi
+
+097 | Vibration Rolling RMS
+      rolling_rms(VIB, "6h")
+      Unit: g
+
+098 | Vibration Relative Baseline
+      safe_div(VIB, rolling_avg(VIB, "24h"))
+      Unit: ratio
+
+099 | Vibration Daily Maximum
+      rolling_max(VIB, "24h")
+      Unit: g
+
+100 | Compressor Observed Daily Availability
+      100 * rolling_true_fraction(UNIT == "RUNNING", "24h")
+      Unit: percent
+
+-----------------------------------------------------------------------
+CATEGORY 06 — CROSS-EQUIPMENT AND FIELD-WIDE ANALYSIS
+-----------------------------------------------------------------------
+
+101 | Tubing-to-Meter Pressure Spread
+      TP + PATM - MP
+      Unit: psi
+
+102 | Casing-to-Meter Pressure Spread
+      CP + PATM - MP
+      Unit: psi
+
+103 | Tubing-to-Compressor Suction Spread
+      TP - SUC
+      Unit: psi
+
+104 | Casing-to-Compressor Suction Spread
+      CP - SUC
+      Unit: psi
+
+105 | Meter-to-Compressor Suction Spread
+      MP - (SUC + PATM)
+      Unit: psi
+
+106 | Compressor Discharge-to-Tubing Spread
+      DIS - TP
+      Unit: psi
+
+107 | Meter-to-Compressor Absolute Suction Ratio
+      safe_div(MP, SUC + PATM)
+      Unit: ratio
+
+108 | Compressor Discharge-to-Meter Temperature Difference
+      DT - MT
+      Unit: delta degF
+
+109 | Production-Fillage Correlation
+      rolling_corr(Q, FILL, "24h")
+      Unit: correlation coefficient
+
+110 | Production-Tubing Pressure Correlation
+      rolling_corr(Q, TP, "24h")
+      Unit: correlation coefficient
+
+111 | Production-Casing Pressure Correlation
+      rolling_corr(Q, CP, "24h")
+      Unit: correlation coefficient
+
+112 | Production-Compressor Suction Correlation
+      rolling_corr(Q, SUC, "24h")
+      Unit: correlation coefficient
+
+113 | Production-Rod Load Span Correlation
+      rolling_corr(Q, LOADSPAN, "24h")
+      Unit: correlation coefficient
+
+114 | Production-Motor Current Correlation
+      rolling_corr(Q, AMPS, "24h")
+      Unit: correlation coefficient
+
+115 | Production-Pressure Differential Correlation
+      rolling_corr(Q, DP, "24h")
+      Unit: correlation coefficient
+
+116 | Combined Group Production
+      group_sum(G, "MTR.F4")
+      Unit: MCF/D
+
+117 | Group Average Production
+      group_avg(G, "MTR.F4")
+      Unit: MCF/D
+
+118 | Group Median Production
+      group_median(G, "MTR.F4")
+      Unit: MCF/D
+
+119 | Individual Well Group Contribution
+      100 * safe_div(Q, group_sum(G, "MTR.F4"))
+      Unit: percent
+
+120 | Individual Well Peer Deviation
+      Q - group_median_excluding_self(G, "MTR.F4")
+      Unit: MCF/D
+
+Cross-equipment pressure spreads must be labeled as comparisons unless
+the equipment topology supports a physical pressure-loss interpretation.
+
+Require explicit equipment relationships.
+
+Do not infer causation from correlation.
+
+Do not double-count devices shared across multiple groups.
+
+-----------------------------------------------------------------------
+CATEGORY 07 — UNIVERSAL STATISTICS AND SIGNAL PROCESSING
+-----------------------------------------------------------------------
+
+121 | Rolling Arithmetic Mean
+      rolling_avg(X, "24h")
+
+122 | Rolling Median
+      rolling_median(X, "24h")
+
+123 | Rolling Minimum
+      rolling_min(X, "24h")
+
+124 | Rolling Maximum
+      rolling_max(X, "24h")
+
+125 | Rolling Range
+      rolling_range(X, "24h")
+
+126 | Rolling Standard Deviation
+      rolling_std(X, "24h")
+
+127 | Rolling Variance
+      rolling_var(X, "24h")
+
+128 | Rolling Root Mean Square
+      rolling_rms(X, "24h")
+
+129 | Rolling Coefficient of Variation
+      100 * safe_div(rolling_std(X, "24h"),
+                     abs(rolling_avg(X, "24h")))
+
+130 | Rolling Fifth Percentile
+      rolling_percentile(X, 5, "24h")
+
+131 | Rolling Ninety-Fifth Percentile
+      rolling_percentile(X, 95, "24h")
+
+132 | Rolling Interquartile Range
+      rolling_iqr(X, "24h")
+
+133 | Rolling Median Absolute Deviation
+      rolling_mad(X, "24h")
+
+134 | Rolling Z-Score
+      rolling_zscore(X, "24h")
+
+135 | Absolute Rolling Z-Score
+      abs(rolling_zscore(X, "24h"))
+
+136 | Rolling Linear Trend
+      rolling_slope(X, "24h")
+      Unit: input units/hour
+
+137 | Rolling Covariance
+      rolling_cov(X, Y, "24h")
+
+138 | Rolling Correlation
+      rolling_corr(X, Y, "24h")
+
+139 | Time-Weighted Average
+      time_weighted_avg(X, "24h")
+
+140 | Exponentially Smoothed Value
+      ema(X, "6h")
+
+Except where otherwise specified, derive engineering output units from
+the mathematical operation and input unit types.
+
+-----------------------------------------------------------------------
+CATEGORY 08 — MATHEMATICAL TRANSFORMATIONS AND CHANGE DETECTION
+-----------------------------------------------------------------------
+
+141 | Absolute Magnitude
+      abs(X)
+
+142 | Signed Difference
+      X - Y
+
+143 | Absolute Difference
+      abs(X - Y)
+
+144 | Relative Difference Percent
+      100 * safe_div(X - Y, abs(Y))
+
+145 | Symmetric Percentage Difference
+      200 * safe_div(abs(X - Y), abs(X) + abs(Y))
+
+146 | Normalized Ratio
+      safe_div(X, Y)
+
+147 | Linear Scaling
+      X * K
+
+148 | Constant Offset
+      X + K
+
+149 | Numeric Truncation
+      trunc(X, 2)
+
+150 | Numeric Rounding
+      round(X, 2)
+
+151 | Bounded Value
+      clip(X, L, H)
+
+152 | Normalized Operating Range
+      safe_div(X - L, H - L)
+
+153 | Rolling Min-Max Normalization
+      safe_div(X - rolling_min(X, "24h"),
+               rolling_range(X, "24h"))
+
+154 | Hourly Signed Delta
+      delta(X, "1h")
+
+155 | Hourly Absolute Delta
+      abs_delta(X, "1h")
+
+156 | Hourly Rate of Change
+      rate_of_change(X, "1h")
+
+157 | Moving Average Residual
+      X - rolling_avg(X, "6h")
+
+158 | Absolute Moving Average Residual
+      abs(X - rolling_avg(X, "6h"))
+
+159 | Moving Average Crossover Spread
+      rolling_avg(X, "1h") - rolling_avg(X, "24h")
+
+160 | Absolute Change Between Consecutive Rolling Windows
+      abs_delta(rolling_avg(X, "6h"), "6h")
+
+-----------------------------------------------------------------------
+CATEGORY 09 — EQUIPMENT STATES, THRESHOLDS AND ALARMS
+-----------------------------------------------------------------------
+
+161 | High Threshold
+      X >= H
+
+162 | Low Threshold
+      X <= L
+
+163 | Outside Operating Range
+      X < L OR X > H
+
+164 | Within Operating Range
+      between(X, L, H)
+
+165 | Persistent High Condition
+      hold_for(X >= H, "30m")
+
+166 | Persistent Low Condition
+      hold_for(X <= L, "30m")
+
+167 | High Condition with Hysteresis
+      hysteresis(X, enter=H, clear=L, direction="high")
+
+168 | Low Condition with Hysteresis
+      hysteresis(X, enter=L, clear=H, direction="low")
+
+169 | Low Pump Fillage While Pumping
+      WELL == "PUMPING" AND FILL < 70
+
+170 | Low Fillage with Elevated Motor Current
+      FILL < 70 AND AMPS > rolling_avg(AMPS, "24h")
+
+171 | Rod Pump Load Alarm While Pumping
+      LOADALM AND WELL == "PUMPING"
+
+172 | Pumping with Near-Zero Production
+      WELL == "PUMPING" AND Q <= EPS
+
+173 | Compressor Down with Well Pumping
+      UNIT == "DOWN" AND WELL == "PUMPING"
+
+174 | Compressor Emergency Shutdown Indication
+      ESD == True
+
+175 | Elevated Compressor Vibration
+      rolling_zscore(VIB, "24h") >= 3
+
+176 | Abnormal Temperature Excursion
+      abs(rolling_zscore(DT, "24h")) >= 3
+
+177 | Rapid Pressure Differential Change
+      abs_delta(DP, "1h") >= H
+
+178 | Strong Production Deficit
+      100 * safe_div(QBASE - Q, QBASE) >= 20
+
+179 | Production Deficit with Low Fillage
+      Q < 0.8 * QBASE AND FILL < 70
+
+180 | Equipment Investigation Candidate
+      hold_for(Q < 0.8 * QBASE AND FILL < 70, "1h")
+
+Provide Boolean and categorical outputs with clear UNKNOWN behavior.
+
+All example thresholds are configurable synthetic test parameters.
+
+-----------------------------------------------------------------------
+CATEGORY 10 — DATA QUALITY, EVENT DETECTION AND RELIABILITY
+-----------------------------------------------------------------------
+
+181 | Missing Measurement
+      is_missing(X)
+
+182 | Valid Measurement
+      is_valid(X)
+
+183 | Nonfinite Measurement
+      NOT is_finite(X)
+
+184 | Stale Measurement
+      is_stale(X, "30m")
+
+185 | Measurement Age
+      age(X)
+      Unit: seconds
+
+186 | Six-Hour Data Coverage
+      100 * coverage(X, "6h")
+
+187 | Twenty-Four-Hour Data Coverage
+      100 * coverage(X, "24h")
+
+188 | Twenty-Four-Hour Missing Fraction
+      100 * (1 - coverage(X, "24h"))
+
+189 | Valid Observation Count
+      rolling_count(X, "24h")
+
+190 | Potential Sensor Flatline
+      rolling_range(X, "6h") <= EPS
+      AND coverage(X, "6h") >= 0.95
+
+191 | Potential Measurement Spike
+      abs(rolling_zscore(X, "24h")) > 4
+
+192 | Boolean Rising Edge
+      rising_edge(B)
+
+193 | Boolean Falling Edge
+      falling_edge(B)
+
+194 | State Transition Indicator
+      changed(B)
+
+195 | Consecutive True Observations
+      consecutive_count(B)
+
+196 | Hours in Selected Condition
+      duration(B, "24h")
+
+197 | Percentage of Observed Time in Condition
+      100 * rolling_true_fraction(B, "24h")
+
+198 | Daily Entry Event Count
+      rolling_event_count(rising_edge(B), "24h")
+
+199 | Time Since Last Event
+      elapsed_since(rising_edge(B))
+      Unit: hours
+
+200 | Compound Data Quality Acceptance
+      coverage(X, "24h") >= 0.95
+      AND NOT is_stale(X, "30m")
+      AND is_finite(X)
+
+-----------------------------------------------------------------------
+9.2 FORMULA LIBRARY IMPLEMENTATION REQUIREMENTS
+-----------------------------------------------------------------------
+
+Implement all 200 templates as structured, machine-readable definitions.
+
+Do not manually duplicate calculation implementation logic across
+individual browser controls.
+
+Use a common calculation engine and a reusable template registry.
+
+Each template must contain:
+
+- ID
+- Name
+- Category
+- Description
+- Formula
+- Input specifications
+- Input data types
+- Output data type
+- Output unit derivation
+- Default parameters
+- Parameter limits
+- Required lookback
+- Minimum coverage
+- Missing-data behavior
+- Example inputs
+- Expected example output
+- Interpretation
+- Known limitations
+- Version
+- Tags for search
+
+Implement automatic catalog verification.
+
+The catalog verification must establish:
+
+- Exactly 200 required templates present
+- All IDs unique
+- All references resolvable
+- All function implementations available
+- All templates successfully parse
+- All templates have meaningful documentation
+- All templates have test fixtures
+- All templates evaluate correctly against their fixtures
+- All input fields exist or require explicit user binding
+- All invalid input cases fail gracefully
+
+Return a completed template coverage matrix.
+
+Do not inflate the count using empty templates, unimplemented functions
+or cosmetic duplicates.
+
+=======================================================================
+10. INTERACTIVE TOOLTIP AND FORMULA DOCUMENTATION SYSTEM
+=======================================================================
+
+Every selectable function and formula must have contextual documentation.
+
+When I hover over a function, measurement, parameter or calculated tag,
+show a concise tooltip.
+
+When I click the information icon, provide an expanded explanation.
+
+Example:
+
+Function
+rolling_avg()
+
+Description
+Calculates the arithmetic mean of valid observations in a trailing
+time window.
+
+Syntax
+rolling_avg(stream, window)
+
+Example
+rolling_avg(TubingPressure, "6h")
+
+Input
+Numeric time series
+
+Output
+Numeric time series with the same engineering units
+
+Required history
+Six hours for the example shown
+
+Missing observations
+Subject to the configured coverage requirement
+
+Engineering interpretation
+Reduces short-term fluctuations to expose the underlying pressure trend.
+
+Caution
+Increasing the smoothing window increases response delay.
+
+Provide a similar documented tooltip for:
+
+- Every available mathematical function
+- Every statistical function
+- Every state function
+- Every formula template
+- Every source measurement
+- Every calculated tag
+- Every editable parameter
+- Every alarm configuration
+- Every axis configuration
+
+Within the advanced code editor, support contextual help when the cursor
+is placed inside a function.
+
+Example:
+
+rolling_avg( |
+
+Immediately display the expected arguments, accepted types, available
+streams and example syntax.
+
+Allow engineers to search by operational terminology.
+
+Examples:
+
+- Pressure differential
+- Pump fillage
+- Deviation
+- Rolling average
+- Rate decline
+- Compressor ratio
+- Hysteresis
+- Time above threshold
+- Motor current
+- Data quality
+- Production shortfall
+- Flatline
+- Rolling derivative
+- Alarm frequency
+
+=======================================================================
+11. MULTI-AXIS TRENDING AND TRUNCATED GRAPHS
+=======================================================================
+
+This is one of the highest-priority features.
+
+I want the ability to display multiple data streams with completely
+different engineering units and numerical magnitudes on the SAME graph.
+
+A shared time axis should support multiple independent Y-axes.
+
+The user must be able to configure at least four independent Y-axes per
+chart and preferably more where screen space permits.
+
+Example engineering trend:
+
+AXIS 1 — LEFT
+Tubing Pressure
+Casing Pressure
+Units: PSIG
+Range: 0 to 300
+
+AXIS 2 — RIGHT
+Tubing-Casing Differential
+Differential Rolling Average
+Units: psi
+Range: 50 to 150
+
+AXIS 3 — ADDITIONAL RIGHT
+Pump Fillage
+Runtime
+Units: percent
+Range: 0 to 100
+
+AXIS 4 — ADDITIONAL LEFT
+Motor Current
+Units: A
+Range: 0 to 100
+
+All measurements should be simultaneously visible on the same time plot.
+
+Provide per-axis controls for:
+
+- Axis name
+- Engineering units
+- Left or right placement
+- Axis offset
+- Axis color
+- Minimum
+- Maximum
+- Automatic scaling
+- Visible-window autoscaling
+- Fixed scaling
+- Tick interval
+- Decimal precision
+- Gridline visibility
+- Linear scaling
+- Logarithmic scaling where valid
+- Axis reversal
+- Axis visibility
+- Lock axis
+- Reset axis
+- Remove axis
+
+Provide per-series controls for:
+
+- Assign to existing axis
+- Create independent axis
+- Move to new panel
+- Return to shared panel
+- Color
+- Line width
+- Line style
+- Opacity
+- Markers
+- Step interpolation
+- Visibility
+- Label
+- Display precision
+- Reference line
+- Highlight excursions
+
+Allow users to drag measurements and calculated tags onto an existing
+chart or select them through an Add to Graph menu.
+
+Use ECharts multi-axis capabilities where practical.
+
+Each trace must have an explicit axis assignment.
+
+Each threshold line and alarm band must use the axis belonging to its
+underlying calculation.
+
+Reserve adequate chart margins so that independent axes do not overlap.
+
+Support horizontal and vertical resizing.
+
+Allow fullscreen trend mode.
+
+-----------------------------------------------------------------------
+11.1 THREE SEPARATE TYPES OF TRUNCATION
+-----------------------------------------------------------------------
+
+Implement three distinct behaviors.
+
+A. TIME-AXIS TRUNCATION
+
+Allow selecting a smaller historical window within a larger dataset.
+
+Examples:
+
+- Last fifteen minutes
+- Last hour
+- Last six hours
+- Last twenty-four hours
+- Last seven days
+- Last thirty days
+- User-selected start and end dates
+- Drag-to-zoom selection
+- Zoom to selected event
+- Zoom to selected equipment state
+
+B. Y-AXIS TRUNCATION
+
+Allow displaying only a selected portion of the numerical range.
+
+Example:
+
+Raw Tubing Pressure range
+0 to 400 PSIG
+
+Visible chart range
+150 to 200 PSIG
+
+The underlying data must remain unchanged.
+
+Indicate when values extend above or below the visible range.
+
+Provide edge indicators for clipped observations.
+
+C. NUMERIC TRUNCATION
+
+Allow calculated values to be numerically truncated to a chosen precision.
+
+Examples:
+
+trunc(DP, 0)
+trunc(DP, 1)
+trunc(DP, 2)
+
+Keep this behavior separate from display formatting and axis clipping.
+
+Changing display precision must not silently alter calculation results.
+
+-----------------------------------------------------------------------
+11.2 SYNCHRONIZED CHART FUNCTIONALITY
+-----------------------------------------------------------------------
+
+Implement:
+
+- Synchronized crosshairs
+- Shared timestamps
+- Synchronized zoom and pan
+- Optional independent panel zoom
+- Shared event markers
+- Multi-panel cursor synchronization
+- Linked equipment state overlays
+- Saved trend layouts
+- Reset all zoom
+- Reset individual axis
+- Current-value display
+- Cursor-value display
+- Follow-live mode
+- Pause-live mode
+- Resume-live mode
+- Export visible time range
+- Export complete underlying dataset
+
+The user must be able to zoom into an existing active alarm and see its
+correct historical state immediately.
+
+Zooming must never reset a calculated state machine.
+
+=======================================================================
+12. USER-DEFINED EQUIPMENT STATE LOGIC
+=======================================================================
+
+This is a fundamental product requirement.
+
+I want to write custom calculation code that determines the operational
+state of a piece of equipment.
+
+The calculated state must itself become a first-class categorical tag.
+
+The state should be usable for:
+
+- Chart visualization
+- Alarm generation
+- Historical analysis
+- Exception reporting
+- Statistical analysis
+- Downstream conditional calculations
+- Time-in-state calculations
+- Event detection
+- Equipment availability analysis
+- Future surveillance algorithms
+
+Provide an explicit state-machine language within the calculation editor.
+
+Support arbitrary user-defined state names.
+
+Examples:
+
+UNKNOWN
+NORMAL
+WATCH
+WARNING
+CRITICAL
+RECOVERING
+PUMPING
+IDLE
+DOWN
+STARTING
+STOPPED
+UNSTABLE
+LOW_FILLAGE
+PRESSURE_ANOMALY
+POTENTIAL_GAS_INTERFERENCE
+POTENTIAL_PUMP_DEGRADATION
+SENSOR_FAULT
+DATA_UNAVAILABLE
+
+The engineer must be able to define:
+
+- State name
+- Numeric state identifier
+- Display color
+- Display icon
+- Severity
+- Entry condition
+- Exit condition
+- Entry delay
+- Exit delay
+- Hysteresis
+- Minimum dwell time
+- Recovery condition
+- Priority
+- Allowed transitions
+- Alarm eligibility
+- Alarm message
+- Associated chart
+- Associated measurements
+
+All state definitions must be editable through the browser.
+
+Provide both a visual rule builder and an advanced code representation.
+
+=======================================================================
+13. STATE LOGIC — EXAMPLE CUSTOM CODE
+=======================================================================
+
+The following is an example of the desired language and functionality.
+
+Implement this syntax or a comparably readable supported syntax.
+
+Do not leave the example as decorative pseudocode.
+
+The application must be capable of executing an equivalent definition
+through its restricted calculation runtime.
+
+# -------------------------------------------------
+# TUBING-CASING PRESSURE DIFFERENTIAL SURVEILLANCE
+# -------------------------------------------------
+
+TP = tag("20001", "F7")
+CP = tag("20001", "F8")
+
+# Derived measurements
+
+DP = TP - CP
+
+DP_FAST = rolling_avg(DP, "1h")
+DP_SLOW = rolling_avg(DP, "24h")
+
+DP_RESIDUAL = DP_FAST - DP_SLOW
+
+DP_DEVIATION = abs(DP_RESIDUAL)
+
+DP_CHANGE = abs_delta(DP_FAST, "1h")
+
+# Editable engineering parameters
+
+WATCH_ENTER = parameter("Watch Enter", 15, unit="psi")
+WATCH_CLEAR = parameter("Watch Clear", 10, unit="psi")
+
+WARNING_ENTER = parameter("Warning Enter", 25, unit="psi")
+WARNING_CLEAR = parameter("Warning Clear", 20, unit="psi")
+
+CRITICAL_ENTER = parameter("Critical Enter", 40, unit="psi")
+CRITICAL_CLEAR = parameter("Critical Clear", 30, unit="psi")
+
+# Hysteresis and persistence
+
+WATCH_ACTIVE = hysteresis(
+    DP_DEVIATION,
+    enter=WATCH_ENTER,
+    clear=WATCH_CLEAR,
+    direction="high",
+    enter_for="15m",
+    clear_for="30m"
+)
+
+WARNING_ACTIVE = hysteresis(
+    DP_DEVIATION,
+    enter=WARNING_ENTER,
+    clear=WARNING_CLEAR,
+    direction="high",
+    enter_for="30m",
+    clear_for="30m"
+)
+
+CRITICAL_ACTIVE = hysteresis(
+    DP_DEVIATION,
+    enter=CRITICAL_ENTER,
+    clear=CRITICAL_CLEAR,
+    direction="high",
+    enter_for="30m",
+    clear_for="1h"
+)
+
+# State determination in descending priority
+
+PRESSURE_STATE = state(
+    name="Pressure Differential State",
+    rules=[
+        ("UNKNOWN", NOT is_valid(DP_DEVIATION)),
+        ("CRITICAL", CRITICAL_ACTIVE),
+        ("WARNING", WARNING_ACTIVE),
+        ("WATCH", WATCH_ACTIVE),
+        ("NORMAL", True)
+    ]
+)
+
+# State presentation
+
+state_style(PRESSURE_STATE, "NORMAL",
+            color="#22C55E", severity=0)
+
+state_style(PRESSURE_STATE, "WATCH",
+            color="#EAB308", severity=1)
+
+state_style(PRESSURE_STATE, "WARNING",
+            color="#F97316", severity=2)
+
+state_style(PRESSURE_STATE, "CRITICAL",
+            color="#EF4444", severity=3)
+
+state_style(PRESSURE_STATE, "UNKNOWN",
+            color="#94A3B8", severity=-1)
+
+# Alarm logic
+
+alarm(
+    name="Pressure Differential Investigation",
+    when=PRESSURE_STATE == "WARNING"
+         OR PRESSURE_STATE == "CRITICAL",
+    message="Pressure differential exceeds configured baseline limits",
+    acknowledge=True
+)
+
+# Numeric outputs
+
+output("Pressure Differential", DP, unit="psi")
+output("Fast Rolling Average", DP_FAST, unit="psi")
+output("Slow Rolling Average", DP_SLOW, unit="psi")
+output("Absolute Baseline Deviation", DP_DEVIATION, unit="psi")
+output("Absolute Hourly Change", DP_CHANGE, unit="psi")
+
+# Categorical output
+
+output("Pressure State", PRESSURE_STATE, type="state")
+
+# Chart configuration
+
+overlay_state(
+    PRESSURE_STATE,
+    style="background_and_ribbon",
+    show_transitions=True,
+    show_thresholds=True
+)
+
+The thresholds in this example are synthetic examples.
+
+They are not physical equipment protection settings.
+
+The application must permit arbitrary user-defined variations of this
+logic.
+
+The user must be able to write multiple independently evaluated state
+functions for the same equipment.
+
+=======================================================================
+14. HYSTERESIS, SMOOTHING AND ANTI-CHATTER LOGIC
+=======================================================================
+
+Implement these as distinct, independently configurable mechanisms.
+
+A. SIGNAL SMOOTHING
+
+Support:
+
+- Simple moving average
+- Exponential moving average
+- Rolling median
+- Time-weighted moving average
+- Configurable smoothing window
+- Optional outlier rejection
+- Configurable minimum observation coverage
+
+B. HYSTERESIS
+
+Allow separate entry and exit thresholds.
+
+Example:
+
+Enter HIGH when pressure differential is greater than or equal to
+100 psi.
+
+Remain HIGH until pressure differential is less than or equal to
+85 psi.
+
+Values between 85 and 100 psi retain the previous confirmed state.
+
+C. PERSISTENCE
+
+Allow conditions to remain true for a specified time before activating
+a state.
+
+Example:
+
+Enter WARNING after a pressure deviation exceeds its threshold
+continuously for thirty minutes.
+
+D. DEBOUNCE
+
+Suppress momentary spikes and short transitions.
+
+Support both time-based and observation-count-based debounce logic.
+
+E. MINIMUM DWELL TIME
+
+Allow a confirmed state to remain active for a configurable minimum
+duration.
+
+Document precedence for higher-priority states.
+
+F. RECOVERY LOGIC
+
+Allow separate recovery conditions and recovery timers.
+
+Example:
+
+A WARNING state requires sixty continuous minutes below the recovery
+threshold before returning to NORMAL.
+
+G. LATCHING
+
+Allow selected alarm events to remain open until acknowledged or manually
+reset according to the selected alarm policy.
+
+Keep alarm acknowledgment separate from calculated equipment state.
+
+H. DATA QUALITY
+
+When required measurements are missing, invalid or stale:
+
+- Mark the calculated state UNKNOWN.
+- Record the reason.
+- Do not silently evaluate missing inputs as zero.
+- Do not interpret missing inputs as equipment recovery.
+- Reset pending persistence counters where continuity is required.
+- Preserve unresolved alarm history.
+- Require valid recovery evidence.
+
+I. STATE PRIORITY
+
+Allow explicit priority ordering when multiple conditions are true.
+
+Example:
+
+DATA_UNAVAILABLE
+CRITICAL
+WARNING
+WATCH
+NORMAL
+
+Ensure that lower-severity conditions do not hide higher-severity
+conditions.
+
+J. DETERMINISTIC STATE EVALUATION
+
+State evaluation must be reproducible.
+
+The same time series, formula revision and parameter set must produce
+the same state timeline during:
+
+- Historical replay
+- Live incremental evaluation
+- Browser refresh
+- Server restart
+- Chart zoom
+- Backtesting
+- Repeated evaluation
+
+Persist state checkpoints where needed.
+
+Support replay from an appropriate earlier checkpoint when historical
+measurements or calculation definitions change.
+
+=======================================================================
+15. DISPLAY THE CALCULATED STATE ON THE CHART ITSELF
+=======================================================================
+
+THIS REQUIREMENT IS CRITICAL.
+
+I want to see what my custom engineering code thinks the equipment is
+doing at every point in time while looking directly at the underlying
+measurement trends.
+
+The state must not be confined to a separate alarm list or a separate
+dashboard.
+
+Implement the following visualization options.
+
+A. COLORED BACKGROUND INTERVALS
+
+Shade the actual chart background according to the calculated state.
+
+Example colors:
+
+NORMAL       Green
+WATCH        Yellow
+WARNING      Orange
+CRITICAL     Red
+DOWN         Dark gray
+RECOVERING   Blue
+UNKNOWN      Gray patterned region
+
+Allow configurable transparency.
+
+Default to a subtle opacity that does not obscure measurements.
+
+B. STATE RIBBON
+
+Add a horizontal state ribbon directly inside or immediately beneath
+the trend chart.
+
+The ribbon should share the chart's exact time axis.
+
+Each state interval should display:
+
+- State color
+- State name where space permits
+- Start time
+- End time
+- Duration
+- Transition reason
+- Active alarm indicator
+
+Support multiple vertically stacked state ribbons.
+
+Example:
+
+Pressure Condition
+Pump Condition
+Compressor Condition
+Production Condition
+Data Quality Condition
+
+C. STATE-COLORED TREND LINES
+
+Allow an existing measurement or calculated stream to change line color
+according to the associated state.
+
+Example:
+
+Differential pressure line is green during NORMAL.
+
+Differential pressure line is orange during WARNING.
+
+Differential pressure line is red during CRITICAL.
+
+D. THRESHOLD LINES
+
+Display configurable horizontal lines associated with the user-defined
+state thresholds.
+
+Include:
+
+- Entry thresholds
+- Recovery thresholds
+- Warning limits
+- Critical limits
+- Dynamic rolling baselines
+- Upper and lower operating envelopes
+- Hysteresis deadbands
+
+Use different line styles for entry and recovery limits.
+
+Show threshold labels and engineering units.
+
+Allow thresholds to be edited through the calculation editor.
+
+E. TRANSITION MARKERS
+
+Place vertical markers at confirmed state transitions.
+
+Support labels such as:
+
+NORMAL → WATCH
+WATCH → WARNING
+WARNING → CRITICAL
+CRITICAL → RECOVERING
+RECOVERING → NORMAL
+
+Display markers at the actual confirmed transition time.
+
+Do not backdate transitions to the first threshold crossing when
+persistence requirements delay confirmation.
+
+Optionally display the original threshold crossing as a separate
+pending-condition marker.
+
+F. ACTIVE STATE BADGE
+
+Display the latest evaluated state prominently in the chart header.
+
+Example:
+
+PRESSURE STATE
+WARNING
+
+Active duration
+02h 15m
+
+Current deviation
+31.7 psi
+
+Warning entry threshold
+25.0 psi
+
+Recovery threshold
+20.0 psi
+
+Formula revision
+v1.4
+
+G. CURSOR-TIME STATE INSPECTION
+
+When I place the cursor over ANY historical timestamp, display the
+state determined at that timestamp.
+
+Example tooltip:
+
+Timestamp
+2026-12-03 14:15:00
+
+Tubing Pressure          185.4 PSIG
+Casing Pressure           94.2 PSIG
+Differential Pressure     91.2 psi
+Six-Hour Average          83.7 psi
+Twenty-Four-Hour Average  76.1 psi
+Baseline Deviation         7.6 psi
+
+Calculated State         NORMAL
+Previous State           WATCH
+Time in State             1h 30m
+Active Alarm             None
+Calculation Quality      VALID
+
+Display the actual evaluated rule supporting that state.
+
+Example:
+
+WATCH cleared because baseline deviation remained below
+10 psi for thirty consecutive minutes.
+
+H. STATE EXPLANATION PANEL
+
+Allow clicking a state interval or transition marker to inspect:
+
+- Active state
+- Previous state
+- Calculation source code
+- Formula version
+- Input values
+- Smoothed input values
+- Evaluated thresholds
+- Individual condition results
+- Persistence counters
+- Hysteresis status
+- Data quality
+- Transition reasoning
+- Associated alarm history
+
+The engineer must be able to understand exactly WHY the calculation
+determined a particular state.
+
+=======================================================================
+16. STATE ENGINE DETERMINISTIC ACCEPTANCE TEST
+=======================================================================
+
+Implement the following test as an automated regression test and
+demonstrate it visually in the browser.
+
+Sampling interval
+15 minutes
+
+Start time
+00:00
+
+Input differential pressure values:
+
+[80, 80, 80, 80, 80, 160, 120, 40, 40, 120, 160, 20, 20]
+
+Calculate a trailing four-observation rolling average with full coverage.
+
+Enter HIGH after two consecutive rolling-average observations greater
+than or equal to 100.
+
+Enter NORMAL after two consecutive rolling-average observations less
+than or equal to 85.
+
+Within the deadband, retain the current confirmed state and reset pending
+transition counters.
+
+Initialize the state as UNKNOWN until a state qualifies.
+
+The expected results are:
+
+Time    Raw DP    Rolling Average    Confirmed State
+
+00:00     80          null           UNKNOWN
+00:15     80          null           UNKNOWN
+00:30     80          null           UNKNOWN
+00:45     80            80           UNKNOWN
+01:00     80            80           NORMAL
+01:15    160           100           NORMAL
+01:30    120           110           HIGH
+01:45     40           100           HIGH
+02:00     40            90           HIGH
+02:15    120            80           HIGH
+02:30    160            90           HIGH
+02:45     20            85           HIGH
+03:00     20            80           NORMAL
+
+The visualization must shade the HIGH interval from 01:30 inclusive
+until 03:00 exclusive.
+
+The isolated observation below the recovery threshold at 02:15 must
+not clear the confirmed HIGH state.
+
+Verify all of the following:
+
+- Correct rolling values
+- Correct state transitions
+- Correct threshold equality behavior
+- Correct persistence counters
+- Correct transition timestamps
+- Correct chart shading
+- Correct alarm activation
+- Correct alarm recovery
+- Correct behavior when zoomed into 02:00–02:30
+- Correct behavior following refresh
+- Correct behavior following replay
+- Correct behavior following restart
+- No duplicate alarms on repeated historical evaluation
+
+Add separate fixtures covering:
+
+- Missing input during an active state
+- Missing input during a pending condition
+- Stale data
+- Out-of-order observations
+- Duplicate timestamps
+- Threshold changes
+- Formula revision changes
+- Single-observation events
+- Rapid threshold oscillation
+- Simultaneous conflicting states
+
+=======================================================================
+17. HISTORICAL BACKTESTING ENVIRONMENT
+=======================================================================
+
+Provide an integrated historical backtesting workspace.
+
+I want to write custom engineering logic in the application and evaluate
+how it would have performed over the historical dataset.
+
+Allow selecting:
+
+- Calculation definition
+- Calculation version
+- Equipment
+- Equipment group
+- Individual well
+- Multiple wells
+- Date range
+- Evaluation interval
+- Initial state
+- Warm-up window
+- Threshold values
+- Smoothing parameters
+- Hysteresis parameters
+- Persistence settings
+
+Support side-by-side comparison of two calculation revisions.
+
+Example:
+
+Revision A
+Six-hour rolling average
+Warning threshold of 25 psi
+
+Revision B
+Twelve-hour rolling average
+Warning threshold of 30 psi
+
+Return:
+
+- Total observations evaluated
+- Valid observations
+- Invalid observations
+- Coverage percentage
+- Total state transitions
+- Total alarms
+- Alarm frequency
+- Mean alarm duration
+- Maximum alarm duration
+- Time in each state
+- Percentage of observed time in each state
+- Time with insufficient data
+- Number of suppressed transient conditions
+- Number of recoveries
+- Calculation runtime
+- Memory usage where measurable
+
+Provide graphical comparison of state timelines.
+
+Display where two calculation revisions disagree.
+
+Allow clicking a disagreement interval to inspect the input values
+and rules associated with that disagreement.
+
+Do not read hidden answer keys.
+
+Do not claim detection accuracy, precision or recall without separately
+authorized ground-truth scoring.
+
+=======================================================================
+18. SIMULATED LIVE DATA STREAMING
+=======================================================================
+
+The existing application serves historical synthetic measurements.
+
+Implement an explicitly labeled simulated live mode using historical
+playback.
+
+Provide:
+
+- Start playback
+- Pause playback
+- Resume playback
+- Restart playback
+- Select starting timestamp
+- Select ending timestamp
+- Next observation
+- Previous observation
+- Playback speed
+- Follow latest observation
+- Resume following
+- Historical inspection during playback
+
+Suggested playback speeds:
+
+1x
+5x
+10x
+30x
+60x
+120x
+300x
+900x
+
+Allow faster observation-step playback for testing.
+
+During playback:
+
+- Raw measurement streams update.
+- Calculated numeric streams update.
+- Calculated state streams update.
+- Rolling averages update.
+- Threshold evaluations update.
+- State ribbons extend.
+- Alarm conditions activate and recover.
+- Current-state badges update.
+- Active durations update.
+
+Do not use observations later than the current simulation cursor in
+any calculation.
+
+Do not allow look-ahead bias.
+
+Separate playback time from real wall-clock time.
+
+Make it visually obvious whether the user is viewing:
+
+HISTORICAL
+SIMULATED LIVE
+PAUSED
+BETA REPLAY
+
+Preserve the architectural ability to support a future streaming data
+connector without implementing a real industrial connection.
+
+=======================================================================
+19. ALARM AND EVENT MANAGEMENT
+=======================================================================
+
+Build alarm functionality around calculated states and custom conditions.
+
+Allow users to define:
+
+- Alarm name
+- Description
+- Source calculated tag
+- Source state
+- Trigger condition
+- Clear condition
+- Priority
+- Severity
+- Entry delay
+- Recovery delay
+- Hysteresis
+- Minimum duration
+- Cooldown
+- Acknowledgment requirement
+- Latching behavior
+- Alarm message
+- Associated equipment
+- Associated chart
+- Configured calculation revision
+
+Support alarm lifecycle states:
+
+- INACTIVE
+- PENDING
+- ACTIVE
+- ACKNOWLEDGED
+- RETURNED_TO_NORMAL
+- CLEARED
+- SUPPRESSED
+- DATA_UNAVAILABLE
+
+Keep calculated equipment state independent of alarm acknowledgment.
+
+Provide an alarm table containing:
+
+- Equipment ID
+- Equipment name
+- Alarm name
+- Severity
+- State
+- Activation time
+- Acknowledgment time
+- Recovery time
+- Duration
+- Current value
+- Trigger threshold
+- Recovery threshold
+- Calculation version
+- Explanation
+- Link to trend
+
+Clicking an alarm should open the relevant chart centered on the event.
+
+Provide filtering by:
+
+- Equipment
+- Alarm type
+- Severity
+- Date range
+- Active or historical
+- Acknowledged or unacknowledged
+- Calculation revision
+- Beta or Production
+
+Prevent duplicate alarm events during refresh and historical replay.
+
+Preserve an event history containing each confirmed transition.
+
+Never allow an alarm within this synthetic sandbox to command, actuate
+or control external equipment.
+
+=======================================================================
+20. TIME-SERIES AND ENGINEERING DATA INTEGRITY
+=======================================================================
+
+The existing synthetic data generator introduces independent timestamp
+jitter between devices.
+
+The repository also includes RTU clock offsets.
+
+The existing dashboard currently combines measurements by timestamp.
+
+Review and correct calculated-stream alignment where exact timestamp
+matching would produce missing or misleading cross-device calculations.
+
+Implement documented policies for:
+
+- Common calculation time grid
+- Native sample timestamps
+- Canonical timestamps
+- Clock offsets
+- Timestamp jitter
+- Alignment tolerance
+- Duplicate observations
+- Missing observations
+- Stale observations
+- Out-of-order data
+- Contract-day boundaries
+- Time-zone interpretation
+- Custom sampling intervals
+
+Support configurable alignment methods such as:
+
+- Exact timestamp match
+- Previous valid observation within tolerance
+- Time-bucket alignment
+- Explicitly enabled interpolation for appropriate historical analysis
+
+Default live evaluation must be causal.
+
+Do not use future measurements.
+
+Preserve source timestamps for inspection.
+
+Avoid silently forward-filling missing sensor measurements indefinitely.
+
+Distinguish zero from missing data.
+
+Distinguish equipment downtime from communication loss.
+
+Distinguish a sensor alarm from an operating-condition alarm.
+
+For numerical integration:
+
+- Account for actual elapsed time.
+- Respect the source rate units.
+- Do not bridge large missing-data gaps.
+- Report valid observation coverage.
+- Document interpolation assumptions.
+- Distinguish measured and estimated volumes.
+
+For rolling calculations:
+
+- Document inclusive and exclusive window boundaries.
+- Define minimum observations.
+- Define minimum coverage.
+- Retrieve sufficient preceding history.
+- Avoid recalculating from the visible chart boundary.
+- Preserve state across query windows.
+
+For pressure calculations:
+
+- Distinguish PSIG from PSIA.
+- Use absolute pressures for compression ratios.
+- Identify pressure differences as psi.
+- Support user-configurable atmospheric pressure.
+
+For temperature calculations:
+
+- Distinguish absolute temperatures from temperature differences.
+- Enforce appropriate conversion rules.
+
+For percentages:
+
+- Distinguish percent change from percentage-point difference.
+
+For time-series aggregation:
+
+Allow explicit selection of whether calculations occur before or after
+hourly and daily aggregation.
+
+Do not silently assume these operations are interchangeable.
+
+=======================================================================
+21. REUSABLE MULTI-WELL ENGINEERING TEMPLATES
+=======================================================================
+
+Allow an engineer to create one calculated tag definition and instantiate
+it across compatible equipment.
+
+Example:
+
+I create a tubing-casing differential formula for Synthetic Well 01H.
+
+I then select:
+
+Apply Template → All Rod Lift Controllers
+
+The application should create corresponding calculated tags for all
+compatible rod lift controllers.
+
+The application should provide:
+
+- Equipment compatibility validation
+- Automatic source field mapping
+- Manual mapping overrides
+- Parameter overrides
+- Preview of proposed instances
+- Instance naming conventions
+- Duplicate detection
+- Individual enable/disable controls
+- Bulk edit
+- Bulk version updates
+- Bulk rollback
+- Failed binding diagnostics
+
+Provide a template inheritance mechanism.
+
+Example:
+
+Global Differential Pressure Template
+
+Well 01H
+Warning threshold = 25 psi
+
+Well 02H
+Warning threshold = 35 psi
+
+Well 03H
+Warning threshold = 20 psi
+
+Preserve individual overrides when the parent template changes unless
+the user explicitly replaces them.
+
+=======================================================================
+22. USER-DEFINED ENGINEERING FUNCTIONS
+=======================================================================
+
+Allow users to author reusable custom functions within the restricted
+engineering language.
+
+Illustrative example:
+
+def pressure_deviation(tubing, casing, window):
+    differential = tubing - casing
+    baseline = rolling_avg(differential, window)
+    deviation = abs(differential - baseline)
+    return deviation
+
+DP_DEV_6H = pressure_deviation(TP, CP, "6h")
+
+DP_DEV_24H = pressure_deviation(TP, CP, "24h")
+
+output("DP Deviation 6H", DP_DEV_6H, unit="psi")
+
+output("DP Deviation 24H", DP_DEV_24H, unit="psi")
+
+Support:
+
+- Named functions
+- Parameters
+- Return values
+- Typed inputs
+- User-defined constants
+- Nested function calls
+- Function documentation
+- Function version history
+- Function dependencies
+- Function library categories
+- Function-level test cases
+
+Provide a user-created formula library separate from built-in templates.
+
+Allow users to save frequently used functions for future calculations.
+
+Do not implement unrestricted imports, arbitrary recursion, unbounded
+loops or general operating-system access.
+
+=======================================================================
+23. SAFE CUSTOM CALCULATION RUNTIME
+=======================================================================
+
+Treat all user-authored calculation code as untrusted input.
+
+Preserve the convenience of Python-style authoring while enforcing a
+restricted engineering calculation environment.
+
+Implement a dedicated parser or strictly allowlisted syntax tree.
+
+Do not execute raw user input through:
+
+- eval()
+- exec()
+- Arbitrary compiled Python
+- Dynamic JavaScript execution
+- Shell commands
+- Arbitrary module imports
+
+Restrict the available runtime to approved engineering functions,
+operators, data streams and explicitly permitted state definitions.
+
+Prevent access to:
+
+- Filesystem operations
+- Network operations
+- Environment variables
+- Application credentials
+- Authentication tokens
+- Python internals
+- Operating system commands
+- Repository secrets
+- Arbitrary module attributes
+- Hidden answer-key data
+
+Enforce:
+
+- Expression length limits
+- Syntax depth limits
+- Calculation dependency limits
+- Function call limits
+- Execution time limits
+- Memory limits
+- Maximum output sizes
+- Controlled historical query sizes
+
+Provide isolated evaluation and appropriate resource supervision.
+
+A calculation error must not crash the server.
+
+A failed calculation must not invalidate unrelated calculations.
+
+Return readable diagnostics containing:
+
+- Formula name
+- Line number
+- Column number
+- Error category
+- Error message
+- Affected output
+- Suggested correction where practical
+
+=======================================================================
+24. DEVELOPMENT, BETA AND PRODUCTION ENVIRONMENTS
+=======================================================================
+
+Implement a controlled calculation development lifecycle.
+
+The required lifecycle is:
+
+DRAFT
+    → VALIDATED
+    → BETA
+    → PENDING_REVIEW
+    → APPROVED
+    → PRODUCTION
+    → SUPERSEDED or ROLLED_BACK
+
+Here Production means the approved synthetic sandbox configuration.
+
+This is not authorization to connect to or control a real industrial
+production environment.
+
+-----------------------------------------------------------------------
+24.1 DRAFT
+-----------------------------------------------------------------------
+
+A user can:
+
+- Write custom code.
+- Modify calculations.
+- Test individual functions.
+- Preview trends.
+- Inspect state transitions.
+- Configure alarm thresholds.
+- Execute historical backtests.
+- Save unfinished work.
+
+Draft calculations must not alter approved production calculations.
+
+-----------------------------------------------------------------------
+24.2 VALIDATED
+-----------------------------------------------------------------------
+
+Before Beta publication:
+
+- Validate syntax.
+- Validate dependencies.
+- Validate engineering units.
+- Validate measurement bindings.
+- Validate output types.
+- Validate required historical windows.
+- Validate configuration limits.
+- Run formula-specific tests.
+- Identify calculation warnings.
+- Confirm no unsupported operations.
+
+Provide a readable validation report.
+
+-----------------------------------------------------------------------
+24.3 BETA
+-----------------------------------------------------------------------
+
+Provide a Publish to Beta button.
+
+A Beta calculation must operate independently of the Production version.
+
+Support side-by-side comparison between:
+
+Production v1.0
+Beta v1.1
+
+Display:
+
+- Both calculation outputs
+- Both state timelines
+- Output differences
+- State disagreements
+- Alarm count differences
+- Changes in time spent in each state
+- Changes in data coverage
+- Calculation runtime differences
+
+Use a clear BETA label throughout the application.
+
+Beta alarms must remain distinguishable from Production alarms.
+
+Do not allow Beta calculations to overwrite Production state,
+configurations or alarm history.
+
+-----------------------------------------------------------------------
+24.4 SUBMIT FOR REVIEW
+-----------------------------------------------------------------------
+
+Provide a Submit for Review action within the application.
+
+Generate a reviewable change package containing:
+
+- Calculation source definition
+- Named outputs
+- Measurement mappings
+- Function dependencies
+- Parameter values
+- Engineering units
+- State definitions
+- Hysteresis settings
+- Alarm configurations
+- Template changes
+- Version metadata
+- Automated tests
+- Validation results
+- Historical comparison summary
+- Change description
+
+Support an authenticated backend integration with GitHub.
+
+Create a dedicated calculation review branch and pull request following
+an explicit user action.
+
+Never expose GitHub credentials to browser code.
+
+Never place credentials inside calculation definitions.
+
+Do not include local datasets, private runtime information or secrets
+in a public pull request.
+
+Provide a preview of exactly what will be published before submission.
+
+If authenticated publication is unavailable, provide a complete local
+review package and accurately distinguish it from a submitted PR.
+
+-----------------------------------------------------------------------
+24.5 PRODUCTION PROMOTION
+-----------------------------------------------------------------------
+
+Promotion must reference the exact approved and merged calculation
+revision.
+
+Implement an explicit deployment policy.
+
+The application must preserve the distinction between:
+
+- Draft source
+- Beta source
+- Submitted source
+- Reviewed source
+- Merged source
+- Deployed source
+
+Editing an approved calculation creates a new development revision.
+
+Do not allow a modified calculation to inherit an earlier approval.
+
+Record the source revision and configuration identity used for deployment.
+
+Do not silently assume that a successful test, local status field or
+unreviewed commit constitutes approval.
+
+-----------------------------------------------------------------------
+24.6 ROLLBACK
+-----------------------------------------------------------------------
+
+Provide a rollback interface.
+
+Allow restoring a previously approved calculation revision.
+
+Preserve:
+
+- Previous source code
+- Parameters
+- Thresholds
+- Equipment mappings
+- Calculation dependencies
+- State definitions
+- Alarm configuration
+- Deployment history
+
+Record the rollback as a separate deployment event.
+
+Do not erase historical calculation results or previous revisions.
+
+=======================================================================
+25. PERSISTENCE AND STORAGE
+=======================================================================
+
+Use lightweight local persistence appropriate to the existing architecture.
+
+Prefer SQLite where transactional persistence is beneficial, alongside
+version-controlled declarative calculation definitions where appropriate.
+
+Avoid introducing unnecessary database infrastructure.
+
+Persist:
+
+- Calculated tag definitions
+- Custom engineering functions
+- Parameter configurations
+- Template instances
+- Equipment mappings
+- Saved dashboards
+- Axis configurations
+- User preferences
+- Calculation revision history
+- State checkpoints
+- Alarm history
+- Event history
+- Backtest results
+- Deployment records
+
+Separate generated runtime information from version-controlled source.
+
+Maintain appropriate Git exclusions.
+
+Support JSON import and export for portable calculation definitions.
+
+Provide backup and restoration procedures for user-created calculations.
+
+Use schema migrations where needed.
+
+Do not erase user-created formulas when upgrading the application.
+
+=======================================================================
+26. API AND EXTERNAL ENGINE INTEGRATION
+=======================================================================
+
+Preserve existing API contracts.
+
+Add authenticated sandbox endpoints for the new functionality.
+
+Suggested endpoint organization:
+
+GET    /sandbox/formulas
+GET    /sandbox/functions
+GET    /sandbox/calculations
+POST   /sandbox/calculations
+GET    /sandbox/calculations/{id}
+PUT    /sandbox/calculations/{id}
+POST   /sandbox/calculations/{id}/validate
+POST   /sandbox/calculations/{id}/preview
+POST   /sandbox/calculations/{id}/backtest
+GET    /sandbox/calculations/{id}/history
+GET    /sandbox/calculations/{id}/latest
+GET    /sandbox/calculations/{id}/dependencies
+
+GET    /sandbox/states
+GET    /sandbox/states/{id}/history
+GET    /sandbox/states/{id}/latest
+GET    /sandbox/states/{id}/transitions
+
+GET    /sandbox/alarms
+POST   /sandbox/alarms/{id}/acknowledge
+
+POST   /sandbox/beta/publish
+GET    /sandbox/beta/comparison
+
+GET    /sandbox/deployments
+POST   /sandbox/review/submit
+POST   /sandbox/deployments/promote
+POST   /sandbox/deployments/rollback
+
+GET    /sandbox/layouts
+POST   /sandbox/layouts
+
+Use an appropriate final API design based on the existing implementation.
+
+Provide an example Python client that can:
+
+1. Authenticate.
+2. Retrieve available raw tags.
+3. Retrieve calculated tags.
+4. Query a historical calculated stream.
+5. Query the latest calculated state.
+6. Retrieve active alarms.
+7. Retrieve historical state transitions.
+8. Export the selected results into a pandas DataFrame.
+
+Support deterministic historical requests with explicit calculation
+revision selection.
+
+This API will support future development of my independent Python
+well surveillance engine.
+
+=======================================================================
+27. SAFETY, PERFORMANCE AND RESOURCE MANAGEMENT
+=======================================================================
+
+My current laptop has finite memory and processing resources.
+
+Design the implementation for practical operation on a Windows ARM64
+machine with approximately 16 GB of physical RAM.
+
+Use:
+
+- Vectorized numerical operations
+- Efficient rolling window implementations
+- Incremental state calculations
+- Dependency-aware recomputation
+- Appropriate result caching
+- Bounded memory consumption
+- Lazy calculation evaluation
+- Pagination where appropriate
+- Chart downsampling for large display windows
+- Background processing for expensive backtests
+- Cancellation of obsolete requests
+
+Separate chart rendering resolution from calculation resolution.
+
+Never evaluate a safety-relevant state or alarm condition from
+downsampled visualization data.
+
+Do not discard short-lived calculated state transitions simply because
+the chart is zoomed out.
+
+Measure performance against:
+
+- Existing seven-day sample data
+- Existing ninety-day synthetic data
+- Fifty-three source devices
+- Twenty-five related well groups
+- Individual calculated tags
+- Chained calculated tags
+- Multiple simultaneous state calculations
+- Bulk template evaluation
+
+Provide measured runtime and memory observations.
+
+Distinguish actual benchmarks from proposed performance targets.
+
+=======================================================================
+28. REQUIRED USER EXPERIENCE DEMONSTRATION
+=======================================================================
+
+The following end-to-end workflow should be achievable from the browser.
+
+STEP 1
+
+Open the Field Data Sandbox.
+
+STEP 2
+
+Select Synthetic Well 01H and its related rod lift controller.
+
+STEP 3
+
+Add Tubing Pressure and Casing Pressure to a shared chart.
+
+STEP 4
+
+Create a new calculated stream:
+
+DP = TubingPressure - CasingPressure
+
+STEP 5
+
+Overlay DP on the existing chart using an independent Y-axis.
+
+STEP 6
+
+Create additional calculated tags:
+
+DP_FAST = rolling_avg(DP, "1h")
+
+DP_SLOW = rolling_avg(DP, "24h")
+
+DP_DEVIATION = abs(DP_FAST - DP_SLOW)
+
+STEP 7
+
+Add DP_FAST, DP_SLOW and DP_DEVIATION to the chart.
+
+STEP 8
+
+Assign independent axes and user-defined ranges.
+
+STEP 9
+
+Create a state function with:
+
+- NORMAL
+- WATCH
+- WARNING
+- CRITICAL
+- UNKNOWN
+
+STEP 10
+
+Define user-configurable thresholds, hysteresis and persistence.
+
+STEP 11
+
+Display the calculated state directly on the chart using:
+
+- Background shading
+- State ribbon
+- Threshold lines
+- State transition markers
+- Current-state badge
+- Historical cursor inspection
+
+STEP 12
+
+Zoom into a historical event.
+
+STEP 13
+
+Inspect why the state changed.
+
+STEP 14
+
+Modify the threshold or smoothing interval.
+
+STEP 15
+
+Compare the revised state timeline against the previous version.
+
+STEP 16
+
+Save the calculation as a reusable engineering template.
+
+STEP 17
+
+Apply the template across compatible rod lift controllers.
+
+STEP 18
+
+Run a historical backtest.
+
+STEP 19
+
+Publish the calculation into the isolated Beta environment.
+
+STEP 20
+
+Demonstrate the controlled submission of a calculation revision
+for GitHub review.
+
+STEP 21
+
+Demonstrate that the unapproved calculation cannot replace the approved
+Production calculation.
+
+STEP 22
+
+Demonstrate an approved revision promotion and rollback using isolated
+test fixtures.
+
+STEP 23
+
+Close and reopen the browser.
+
+Confirm all saved calculation definitions, chart layouts, axis settings
+and relevant state history remain available.
+
+=======================================================================
+29. AUTOMATED TESTING AND QUALITY ASSURANCE
+=======================================================================
+
+Preserve and execute existing regression tests.
+
+Implement additional automated tests covering:
+
+CALCULATION ENGINE
+
+- Arithmetic
+- Operator precedence
+- Parentheses
+- Constants
+- Parameter substitution
+- Variable assignments
+- Multiline expressions
+- Custom functions
+- Named outputs
+- Division by zero
+- Invalid operations
+- Engineering unit validation
+- Circular dependencies
+- Deep dependency chains
+- Missing source measurements
+- Invalid field bindings
+
+FORMULA LIBRARY
+
+- All 200 required templates present
+- Complete documentation
+- Correct input declarations
+- Correct output types
+- Correct expected numerical results
+- Boundary conditions
+- Invalid inputs
+- Missing data
+- Repeatability
+
+TIME SERIES
+
+- Rolling window boundaries
+- Lagged values
+- Absolute deltas
+- Historical warm-up
+- Data coverage
+- Irregular sampling
+- Timestamp jitter
+- RTU clock offsets
+- Contract-day boundaries
+- Historical versus live equivalence
+- No future-data leakage
+
+STATE ENGINE
+
+- Initial UNKNOWN state
+- Entry equality
+- Exit equality
+- Hysteresis deadbands
+- Persistent conditions
+- Interrupted persistence
+- Minimum dwell
+- Priority resolution
+- Recovery
+- Missing data
+- Alarm acknowledgment
+- Alarm deduplication
+- State checkpoint restoration
+- Replay equivalence
+
+VISUALIZATION
+
+- Multiple independent axes
+- Threshold axis assignment
+- Manual axis truncation
+- Zoom and pan
+- Clipped-value indication
+- Shared cursors
+- State ribbons
+- State background shading
+- Transition markers
+- Overlapping labels
+- Narrow browser widths
+- Fullscreen operation
+- Saved chart restoration
+- CSV agreement with full-resolution calculations
+
+DEPLOYMENT
+
+- Draft isolation
+- Beta isolation
+- Revision identity
+- Approval enforcement
+- Modified-revision rejection
+- Production promotion
+- Rollback
+- Persistence
+- Audit history
+
+RESOURCE MANAGEMENT
+
+- Bounded evaluation
+- Invalid calculations
+- Calculation cancellation
+- Large historical windows
+- Multiple device groups
+- Repeated chart refreshes
+- Server stability under calculation failures
+
+Use deterministic fixtures with independently calculated expected values.
+
+Provide browser-level testing where execution capabilities permit.
+
+Capture evidence of the actual rendered interface.
+
+Do not claim a functioning feature solely because its source code exists.
+
+=======================================================================
+30. ENGINEERING DOCUMENTATION
+=======================================================================
+
+Update the repository documentation.
+
+Include:
+
+1. Installation and startup instructions.
+2. Windows PowerShell execution instructions.
+3. Calculated tag quick-start guide.
+4. Complete formula language specification.
+5. Searchable formula catalog reference.
+6. User-defined function documentation.
+7. Time-series calculation semantics.
+8. Equipment-state logic documentation.
+9. Hysteresis and persistence examples.
+10. Multi-axis chart configuration guide.
+11. Alarm lifecycle documentation.
+12. Historical backtesting guide.
+13. Simulated live playback guide.
+14. Beta publication guide.
+15. GitHub review workflow.
+16. Production promotion and rollback.
+17. Calculation storage and backup procedures.
+18. API examples.
+19. Performance observations.
+20. Known limitations.
+
+Include a self-contained tutorial entitled:
+
+"Create Your First Calculated Pressure Differential and State-Based Alarm"
+
+The tutorial should walk me through the exact application controls,
+formula entry, graph overlays, threshold configuration and alarm
+visualization.
+
+=======================================================================
+31. GITHUB DELIVERY REQUIREMENTS
+=======================================================================
+
+Create a dedicated development branch.
+
+Commit coherent implementation milestones.
+
+Keep changes reviewable.
+
+Do not push directly to main.
+
+Do not merge without explicit owner approval.
+
+Suggested PR organization if multiple PRs are beneficial:
+
+PR 1
+Calculated tag engine, expression editor and persistent definitions.
+
+PR 2
+Multi-axis trending, chart configuration and calculated-stream overlays.
+
+PR 3
+Equipment-state engine, hysteresis, persistence and graphical state
+visualization.
+
+PR 4
+Complete 200-template formula library and contextual documentation.
+
+PR 5
+Historical backtesting, simulated live playback and alarm management.
+
+PR 6
+Beta isolation, version control, GitHub review and production promotion.
+
+These are organizational suggestions.
+
+Choose a coherent implementation and PR strategy based on actual
+dependencies.
+
+Make integration a priority.
+
+Avoid producing disconnected modules without an operating end-to-end
+user experience.
+
+Create a consolidated implementation register showing:
+
+- Feature
+- Implementation status
+- Source files
+- Supporting tests
+- Test results
+- Browser verification status
+- Corresponding PR
+- Outstanding dependencies
+- Known limitations
+
+=======================================================================
+32. MORNING DELIVERY REPORT
+=======================================================================
+
+When implementation concludes, provide one consolidated report containing:
+
+A. EXECUTIVE SUMMARY
+
+- What was implemented
+- What actually works
+- What remains incomplete
+- What requires my involvement
+
+B. GITHUB STATUS
+
+- Repository link
+- Development branch
+- Commit identifiers
+- Pull request links
+- Merge status
+- Outstanding reviews
+
+C. FORMULA LIBRARY STATUS
+
+- Templates requested
+- Templates implemented
+- Templates tested
+- Templates passing
+- Templates failing
+- Templates with complete tooltips
+
+D. CALCULATION ENGINE STATUS
+
+- Supported operations
+- Supported functions
+- Chained calculations
+- User-defined functions
+- Calculation persistence
+- Calculation validation
+
+E. VISUALIZATION STATUS
+
+- Multi-axis support
+- Maximum demonstrated simultaneous axes
+- Graph overlays
+- Numeric truncation
+- Axis truncation
+- Time-window truncation
+- State visualization
+- Threshold rendering
+- Saved layouts
+
+F. STATE ENGINE STATUS
+
+- Hysteresis
+- Persistence
+- Debounce
+- State transitions
+- State explanations
+- Alarm generation
+- Recovery
+- Historical reproducibility
+
+G. PERFORMANCE AND TEST RESULTS
+
+- Tests executed
+- Tests passed
+- Tests failed
+- Browser tests
+- Performance results
+- Memory observations
+- Operating environment
+
+H. EXACT WINDOWS STARTUP INSTRUCTIONS
+
+Provide one ready-to-paste PowerShell block that:
+
+- Locates the correct repository
+- Checks the current working state
+- Retrieves the completed development revision safely
+- Preserves unrelated local changes
+- Preserves generated data
+- Uses the existing virtual environment where compatible
+- Installs only required dependencies
+- Starts the application
+- Reports the correct browser URL
+
+Do not assume PowerShell activation scripts are permitted.
+
+Use the virtual environment's Python executable directly.
+
+I. FIRST FIVE-MINUTE ENGINEERING WALKTHROUGH
+
+Provide the exact steps for me to:
+
+1. Open the application.
+2. Create DP = TubingPressure - CasingPressure.
+3. Add a rolling average.
+4. Add an absolute rolling-average delta.
+5. Write a hysteresis-based state function.
+6. Display that state directly on the chart.
+7. Configure multiple independent axes.
+8. Save my calculation.
+9. Publish to Beta.
+10. Inspect historical state transitions.
+
+J. SCREENSHOTS
+
+Where browser testing is available, provide screenshots of:
+
+- Calculation editor
+- Formula library
+- Function tooltips
+- Multi-axis graph
+- Calculated pressure differential
+- Rolling-average overlays
+- State ribbon
+- State background shading
+- Threshold lines
+- Alarm list
+- Historical backtest
+- Beta comparison
+- Deployment status
+
+Clearly distinguish rendered application screenshots from design
+mockups or proposed interfaces.
+
+=======================================================================
+33. FINAL OWNER DIRECTIVE
+=======================================================================
+
+The most important capability is the following:
+
+I want to open my SCADA dashboard, select tubing pressure and casing
+pressure, write an equation subtracting them, immediately trend the
+result alongside the source measurements, apply a rolling average,
+calculate the absolute change in that rolling average, and write custom
+code determining whether the resulting equipment condition is NORMAL,
+WATCH, WARNING or CRITICAL.
+
+I want to define my own thresholds, persistence requirements, smoothing
+and hysteresis inside that same code editor.
+
+I want to SEE THE STATE MY CODE DETERMINES DIRECTLY ON THE CHART,
+ALONGSIDE THE ACTUAL MEASUREMENT STREAMS, AT EVERY HISTORICAL AND
+SIMULATED LIVE TIMESTAMP.
+
+I want to hover over a measurement and understand exactly why my custom
+function classified the equipment in that state.
+
+I want to modify that logic, backtest it, compare revisions, publish it
+to Beta and eventually promote it through an approved GitHub review
+workflow.
+
+I want this capability to be reusable across an entire synthetic field
+of equipment.
+
+Prioritize making this experience intuitive, technically correct,
+responsive, reproducible and extensible.
+
+Continue autonomous development throughout the available execution
+session.
+
+Maintain incremental commits and recoverable checkpoints at meaningful
+milestones.
+
+If an individual feature is blocked, document the specific dependency
+and continue independent implementation elsewhere.
+
+Do not stop after producing an implementation plan.
+
+Do not stop after producing proposed architecture.
+
+Do not stop after producing a partial collection of disconnected files.
+
+Implement the application, integrate the features, run the tests,
+verify the operating experience and submit the completed work for review.
+
+No routine acknowledgment required.
+
+Begin implementation.
