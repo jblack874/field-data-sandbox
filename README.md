@@ -25,11 +25,13 @@ Keep `answer_key/` away from your engine and from any AI helping you tune it unt
 | Synthetic data | Works |
 | Baseline detector and engine adapter | Tests pass. Needs `store/`, which the data puller will write |
 | Data puller, Oracle loader | Not merged. Only `connector/sql/tables.sql`, never run on Oracle |
-| Scoring | Not merged |
+| Scoring | Works. Needs `answer_key/` from `gen_data.py` and a detector run |
 
 Detectors, once `store/` exists: `python -m detectors run --method baseline --run baseline`. For your own engine, set `ENGINE_CMD` and use `--method engine`; `detectors/example_engine.py` shows the file format.
 
-Tests: `.venv\Scripts\python -m pytest detectors tests`
+Score a run: `python -m scoring score --run baseline`. It prints totals and writes a report without giving away where the faults are; `--reveal` lists them. Compare two runs with `python -m scoring compare --runs baseline,engine1`. Every use of the key is logged, and after 10 it suggests fresh data.
+
+Tests: `.venv\Scripts\python -m pytest`
 
 ## Files
 | Path | Purpose |
@@ -44,8 +46,9 @@ Tests: `.venv\Scripts\python -m pytest detectors tests`
 | `make_sample.py`, `validate_data.py` | Sample data, data checks |
 | `gen_data.py` | 90 days of data with hidden faults |
 | `detectors/` | Baseline detector, settings and engine adapter |
+| `scoring/` | Scores runs against the hidden answer key |
 | `connector/sql/` | Oracle tables |
-| `tests/`, `detectors/tests/` | API, data and detector tests |
+| `tests/`, `detectors/tests/`, `scoring/tests/` | API, data, detector and scoring tests |
 | `STRUCTURE.md` | Folder layout and what never gets committed |
 
 ## Known guesses

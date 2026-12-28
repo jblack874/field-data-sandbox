@@ -12,7 +12,7 @@ field-data-sandbox/
   static/                index.html, the whole dashboard in one file
   detectors/             baseline detector, settings, engine adapter, example engine, tests/
   connector/             data puller (Lane 3, not merged yet); sql/tables.sql is here now
-  scoring/               scoring (Lane 5, not merged yet)
+  scoring/               scores detector runs against answer_key/, type aliases, tests/
   tests/                 API and data tests
 ```
 
