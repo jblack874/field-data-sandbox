@@ -604,7 +604,7 @@ def _debounce(ctx: Any, condition: Val, window: Span) -> Val:
 
 
 @fn("hysteresis", "x:num enter:num clear:num direction:text=high enter_for:span?=None clear_for:span?=None initial:text=unknown", "stateful",
-    "Turns on past one limit and off past another, so a value near a limit cannot chatter. Between the limits it keeps its last answer.",
+    "Turns on past one limit and off past another, so a value near a limit cannot chatter. Between the limits (the deadband) it keeps its last answer.",
     'hysteresis(DP_DEV, enter=25, clear=20, direction="high", enter_for="30m", clear_for="1h")',
     'Unknown until a value first passes one of the limits for long enough. Set initial="clear" to start as off. Missing readings restart the timers and never count as recovery.',
     "true/false")

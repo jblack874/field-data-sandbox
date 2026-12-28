@@ -23,10 +23,16 @@ import numpy as np
 import pandas as pd
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+
+from calc.api import make_router
+from calc.data import Field
+from calc.storage import Storage
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
 RESULTS = ROOT / "results"
+USERDATA = ROOT / "userdata"  # saved calculations and layouts, never committed
 ANSWER_KEY = ROOT / "answer_key"
 
 USER = os.getenv("SANDBOX_USER", "demo")
@@ -475,6 +481,19 @@ def sandbox_events(run: str = "baseline", companyId: str = COMPANY, authorizatio
                     pass
             events.append(ev)
     return {"events": events}
+
+
+@app.get("/workbench")
+def workbench():
+    return FileResponse(ROOT / "static/workbench.html")
+
+
+app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+app.include_router(make_router(
+    lambda company, auth: check(company, auth),
+    Field(DEVICES, TAGS, lambda device: channel(device, "sv")),
+    lambda: Storage(USERDATA / "workbench.db"),
+))
 
 
 @app.get("/")

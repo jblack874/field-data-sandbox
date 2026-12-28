@@ -83,7 +83,7 @@ def references(source: str) -> list[str]:
 class Shared:
     """Limits and saved-calculation results shared by a calculation and everything it uses."""
 
-    def __init__(self, load_saved: Callable[[str], str | None] | None):
+    def __init__(self, load_saved: Callable[[str], tuple[str, dict[str, float]] | None] | None):
         self.load_saved = load_saved or (lambda name: None)
         self.results: dict[str, "Runner"] = {}
         self.stack: list[str] = []
@@ -92,7 +92,7 @@ class Shared:
 
 class Runner:
     def __init__(self, source: str, data: WellData, params: dict[str, float] | None = None, name: str = "draft",
-                 shared: Shared | None = None, load_saved: Callable[[str], str | None] | None = None):
+                 shared: Shared | None = None, load_saved: Callable[[str], tuple[str, dict[str, float]] | None] | None = None):
         self.source, self.data, self.name = source, data, name
         self.n, self.times = data.n, data.times
         self.overrides = params or {}
@@ -462,14 +462,14 @@ class Runner:
         if name == self.name or name in shared.stack:
             raise CalcError("Circular reference: " + " → ".join([*shared.stack, self.name, name]), node, "A calculation cannot use its own result.", "Dependency")
         if name not in shared.results:
-            source = shared.load_saved(name)
-            if source is None:
+            saved = shared.load_saved(name)
+            if saved is None:
                 raise CalcError(f'There is no saved calculation called "{name}"', node, "", "Dependency")
             if len(shared.stack) >= LIMITS["chained"]:
                 raise CalcError("Too many calculations chained together", node, "", "Limit")
             shared.stack.append(self.name)
             try:
-                shared.results[name] = Runner(source, self.data, None, name, shared).run()
+                shared.results[name] = Runner(saved[0], self.data, saved[1], name, shared).run()
             except CalcError as error:
                 raise CalcError(f'"{name}" has an error on line {error.line}: {error.message}', node, error.hint, "Dependency") from None
             finally:
@@ -802,5 +802,5 @@ def report(run: Runner) -> dict[str, Any]:
 
 
 def evaluate(field: Field, source: str, well: int, params: dict[str, float] | None = None, name: str = "draft",
-             load_saved: Callable[[str], str | None] | None = None, data: WellData | None = None) -> Runner:
+             load_saved: Callable[[str], tuple[str, dict[str, float]] | None] | None = None, data: WellData | None = None) -> Runner:
     return Runner(source, data or WellData(field, well), params, name, None, load_saved).run()

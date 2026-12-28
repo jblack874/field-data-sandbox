@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Field Data Sandbox — Workbench</title>
+  <link rel="stylesheet" href="/static/vendor/codemirror/codemirror.css">
+  <link rel="stylesheet" href="/static/vendor/codemirror/show-hint.css">
+  <link rel="stylesheet" href="/static/vendor/codemirror/dialog.css">
+  <link rel="stylesheet" href="/static/workbench.css">
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js" defer></script>
+  <script src="/static/vendor/codemirror/codemirror.js" defer></script>
+  <script src="/static/vendor/codemirror/python.js" defer></script>
+  <script src="/static/vendor/codemirror/show-hint.js" defer></script>
+  <script src="/static/vendor/codemirror/dialog.js" defer></script>
+  <script src="/static/vendor/codemirror/searchcursor.js" defer></script>
+  <script src="/static/vendor/codemirror/search.js" defer></script>
+  <script src="/static/vendor/codemirror/matchbrackets.js" defer></script>
+  <script src="/static/vendor/codemirror/comment.js" defer></script>
+  <script src="/static/workbench.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><h1>Field Data Sandbox</h1><span class="synthetic-badge">All data is synthetic</span></div>
+    <nav aria-label="Pages"><a href="/">Trends</a><a href="/workbench" aria-current="page">Workbench</a></nav>
+    <div class="hdr-actions">
+      <label class="inline" id="well-label" hidden>Well <select id="sel-well"></select></label>
+      <button id="btn-theme" type="button" class="secondary chip">Theme: Auto</button>
+      <button id="btn-signout" type="button" class="secondary chip" hidden>Sign out</button>
+    </div>
+  </header>
+  <div id="banner" class="banner" role="status" aria-live="polite" hidden></div>
+
+  <section id="auth" class="auth-wrap" aria-label="Sign in" hidden>
+    <h2>Sign in</h2>
+    <form id="auth-form" class="auth-form">
+      <label class="field">Username<input id="auth-user" autocomplete="username" required></label>
+      <label class="field">Password<input id="auth-pass" type="password" autocomplete="current-password" required></label>
+      <label class="field">Company ID<input id="auth-co" value="000" required></label>
+      <button type="submit">Sign in</button>
+    </form>
+  </section>
+
+  <main id="app" class="work" hidden>
+    <section class="left" aria-label="Chart">
+      <div class="bar">
+        <div class="seg" id="ranges" role="group" aria-label="Time range"></div>
+        <button id="btn-add" type="button" class="secondary">+ Measurement</button>
+        <button id="btn-axes" type="button" class="secondary" aria-expanded="false">Axes &amp; lines</button>
+        <select id="sel-layout" aria-label="Saved layouts"></select>
+        <select id="sel-csv" aria-label="Download CSV"><option value="">Download CSV</option><option value="view">Visible range</option><option value="all">All data</option></select>
+        <button id="btn-full" type="button" class="secondary">Fullscreen</button>
+      </div>
+      <div class="bar replay" aria-label="Replay">
+        <span id="mode" class="mode">HISTORICAL</span>
+        <button id="btn-play" type="button" class="secondary chip">Play as live</button>
+        <button id="btn-back" type="button" class="secondary chip" aria-label="Previous reading" disabled>◀</button>
+        <button id="btn-next" type="button" class="secondary chip" aria-label="Next reading" disabled>▶</button>
+        <input id="replay-at" type="range" min="1" max="1" value="1" aria-label="Replay position" disabled>
+        <span id="replay-time" class="mono"></span>
+        <select id="sel-speed" aria-label="Replay speed">
+          <option value="1">15 min per second</option><option value="4" selected>1 hour per second</option>
+          <option value="24">6 hours per second</option><option value="96">1 day per second</option>
+        </select>
+        <label class="inline"><input id="chk-follow" type="checkbox" checked> Follow</label>
+        <button id="btn-stop" type="button" class="secondary chip" disabled>Back to historical</button>
+      </div>
+      <div id="badges" class="badges" aria-live="polite"></div>
+      <div id="axes-panel" class="panel axes" hidden></div>
+      <div id="chart" class="chart" role="img" aria-label="Trend chart"></div>
+      <p id="chart-note" class="note"></p>
+      <div class="tabs" role="tablist" id="left-tabs"></div>
+      <div id="left-body" class="panel tab-body" role="tabpanel"></div>
+    </section>
+
+    <div id="split" class="split" role="separator" aria-orientation="vertical" aria-label="Resize editor" tabindex="0"></div>
+
+    <section class="right" aria-label="Calculation editor">
+      <div class="bar">
+        <input id="calc-name" aria-label="Calculation name" placeholder="Name this calculation" maxlength="80">
+        <button id="btn-save" type="button">Save</button>
+        <button id="btn-new" type="button" class="secondary">New</button>
+        <span id="save-state" class="note"></span>
+      </div>
+      <div class="tabs" role="tablist" id="right-tabs"></div>
+      <div id="tab-code">
+        <form id="builder" class="bar builder" aria-label="Quick formula">
+          <input id="b-name" aria-label="Result name" placeholder="Result, e.g. DP" pattern="[A-Za-z_][A-Za-z0-9_]*" maxlength="40" required>
+          <span>=</span>
+          <select id="b-left" aria-label="First input"></select>
+          <select id="b-op" aria-label="Operation"></select>
+          <select id="b-right" aria-label="Second input"></select>
+          <button type="submit" class="secondary">Add line</button>
+        </form>
+        <div id="editor"></div>
+        <div id="problems" class="problems" role="status" aria-live="polite"></div>
+        <div id="params" class="params"></div>
+        <div id="help" class="help"></div>
+      </div>
+      <div id="tab-library" hidden></div>
+      <div id="tab-functions" hidden></div>
+      <div id="tab-saved" hidden></div>
+    </section>
+  </main>
+  <dialog id="dialog"></dialog>
+  <div id="hover" class="hover" role="tooltip" hidden></div>
+</body>
+</html>

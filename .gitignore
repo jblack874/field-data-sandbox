@@ -3,6 +3,7 @@
 data/
 store/
 results/
+userdata/
 answer_key/
 wallet/
 *.pem
