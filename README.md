@@ -1,0 +1,54 @@
+# Field Data Sandbox
+
+A practice SCADA site that runs on your laptop. It serves 90 days of synthetic oil and gas history for 25 wells (sales meters, rodlift controllers and compressors) through an API shaped like zdSCADA's three documented calls, with a trend dashboard, hidden faults and a detector baseline to test an engine against.
+
+All data is synthetic. This project is not affiliated with or connected to zdSCADA. Never put real company data or credentials in it.
+
+## Run it (Windows)
+1. Install Python 3.11 or later.
+2. Copy this folder to a local drive, outside any synced folder.
+3. Double-click `run.bat`, then open http://127.0.0.1:8000. User `demo`, password `demo`, company `000`.
+
+The first run writes 7 days of clean sample data. API docs are at `/docs`.
+
+## Make 90 days of data with hidden faults
+1. Run `.venv\Scripts\python gen_data.py`. It writes `data/` and `answer_key/`.
+2. Run `.venv\Scripts\python validate_data.py`. It should print PASS.
+
+Keep `answer_key/` away from your engine and from any AI helping you tune it until you score a run.
+
+## Status
+| Part | State |
+|---|---|
+| API server | Works: the three zdSCADA calls, alert routes, trouble mode |
+| Dashboard | Works. Alerts appear once a detector run is in `results/` |
+| Synthetic data | Works |
+| Baseline detector and engine adapter | Tests pass. Needs `store/`, which the data puller will write |
+| Data puller, Oracle loader | Not merged. Only `connector/sql/tables.sql`, never run on Oracle |
+| Scoring | Not merged |
+
+Detectors, once `store/` exists: `python -m detectors run --method baseline --run baseline`. For your own engine, set `ENGINE_CMD` and use `--method engine`; `detectors/example_engine.py` shows the file format.
+
+Tests: `.venv\Scripts\python -m pytest detectors tests`
+
+## Files
+| Path | Purpose |
+|---|---|
+| `app.py` | API and web server |
+| `static/index.html` | Browser page |
+| `config/devices.json` | 53 devices and their RTU clock offsets |
+| `config/tags.json` | 30 tags: 22 numeric, 8 status or alarm |
+| `data/` | One CSV per device |
+| `answer_key/` | Fault labels, never served |
+| `client_example.py` | Smallest working API pull |
+| `make_sample.py`, `validate_data.py` | Sample data, data checks |
+| `gen_data.py` | 90 days of data with hidden faults |
+| `detectors/` | Baseline detector, settings and engine adapter |
+| `connector/sql/` | Oracle tables |
+| `tests/`, `detectors/tests/` | API, data and detector tests |
+| `STRUCTURE.md` | Folder layout and what never gets committed |
+
+## Known guesses
+The API doc does not cover these, so they are marked ASSUMED in `app.py`: error codes, token life, rate limits, row cap, and whether endDate is inclusive (here it is not). Averaging rules, group IDs, device type codes, empty-value handling and the hourly and daily field IDs are also guesses.
+
+Settings are environment variables: `SANDBOX_USER`, `SANDBOX_PASS`, `SANDBOX_COMPANY`, `TOKEN_TTL_SEC`, `RATE_PER_MIN`, `MAX_ROWS`, `CONTRACT_HOUR` (default 9, start of the day for the daily channel only). For practice on a bad day: `LATENCY_MS`, `ERROR_RATE` (0 to 1), `TROUBLE_SEED`. Change the login before hosting it anywhere.

@@ -1,0 +1,35 @@
+{
+  "MTR": {"label": "Sales Meter", "fields": [
+    {"id":"F1","title":"Diff. Pressure","unit":"inH2O","dataType":"NUMBER","agg":"mean","sample":45},
+    {"id":"F2","title":"Static Pressure","unit":"PSIA","dataType":"NUMBER","agg":"mean","sample":145},
+    {"id":"F3","title":"Flow Temp","unit":"degF","dataType":"NUMBER","agg":"mean","sample":75},
+    {"id":"F4","title":"Flow Rate","unit":"MCF/D","dataType":"NUMBER","agg":"mean","sample":310},
+    {"id":"F5","title":"Yest. Volume","unit":"MCF","dataType":"NUMBER","agg":"last","sample":310},
+    {"id":"F6","title":"Battery","unit":"V","dataType":"NUMBER","agg":"mean","sample":12.7},
+    {"id":"S1","title":"Flow Status","unit":"","dataType":"STRING","agg":"last","sample":"FLOWING"},
+    {"id":"B1","title":"Low Battery Alarm","unit":"","dataType":"BOOLEAN","agg":"last","sample":"false"}]},
+  "POC": {"label": "Rodlift Controller", "fields": [
+    {"id":"F1","title":"Pump Speed","unit":"SPM","dataType":"NUMBER","agg":"mean","sample":7.5},
+    {"id":"F2","title":"Runtime","unit":"%","dataType":"NUMBER","agg":"mean","sample":82},
+    {"id":"F3","title":"Peak Rod Load","unit":"lbf","dataType":"NUMBER","agg":"mean","sample":24500},
+    {"id":"F4","title":"Min Rod Load","unit":"lbf","dataType":"NUMBER","agg":"mean","sample":9800},
+    {"id":"F5","title":"Pump Fillage","unit":"%","dataType":"NUMBER","agg":"mean","sample":86},
+    {"id":"F6","title":"Motor Current","unit":"A","dataType":"NUMBER","agg":"mean","sample":38},
+    {"id":"F7","title":"Tubing Pressure","unit":"PSIG","dataType":"NUMBER","agg":"mean","sample":185},
+    {"id":"F8","title":"Casing Pressure","unit":"PSIG","dataType":"NUMBER","agg":"mean","sample":95},
+    {"id":"S1","title":"Well State","unit":"","dataType":"STRING","agg":"last","sample":"PUMPING"},
+    {"id":"S2","title":"Control Mode","unit":"","dataType":"STRING","agg":"last","sample":"AUTO"},
+    {"id":"B1","title":"Load Alarm","unit":"","dataType":"BOOLEAN","agg":"last","sample":"false"}]},
+  "CMP": {"label": "Compressor Annunciator", "fields": [
+    {"id":"F1","title":"Suction Pressure","unit":"PSIG","dataType":"NUMBER","agg":"mean","sample":62},
+    {"id":"F2","title":"Discharge Pressure","unit":"PSIG","dataType":"NUMBER","agg":"mean","sample":940},
+    {"id":"F3","title":"Discharge Temp","unit":"degF","dataType":"NUMBER","agg":"mean","sample":265},
+    {"id":"F4","title":"Engine Speed","unit":"RPM","dataType":"NUMBER","agg":"mean","sample":1180},
+    {"id":"F5","title":"Oil Pressure","unit":"PSIG","dataType":"NUMBER","agg":"mean","sample":58},
+    {"id":"F6","title":"Oil Temp","unit":"degF","dataType":"NUMBER","agg":"mean","sample":178},
+    {"id":"F7","title":"Coolant Temp","unit":"degF","dataType":"NUMBER","agg":"mean","sample":182},
+    {"id":"F8","title":"Frame Vibration","unit":"g","dataType":"NUMBER","agg":"mean","sample":0.35},
+    {"id":"S1","title":"Unit Status","unit":"","dataType":"STRING","agg":"last","sample":"RUNNING"},
+    {"id":"S2","title":"Shutdown Code","unit":"","dataType":"STRING","agg":"last","sample":"NONE"},
+    {"id":"B1","title":"ESD Active","unit":"","dataType":"BOOLEAN","agg":"last","sample":"false"}]}
+}

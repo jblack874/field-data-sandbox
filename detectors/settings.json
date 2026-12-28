@@ -1,0 +1,76 @@
+{
+  "_meta": {
+    "notes": "All thresholds are judgment calls based on oilfield physics and robust statistics; none are tuned to synthetic generator seeds."
+  },
+  "windows": {
+    "fit_start": "2026-06-01 00:00:00",
+    "fit_end": "2026-06-22 00:00:00",
+    "test_start": "2026-06-22 00:00:00",
+    "test_end": "2026-08-30 00:00:00",
+    "reason": "Contract fit [06-01, 06-22) and test [06-22, 08-30) boundaries."
+  },
+  "data_problems": {
+    "frozen_min_runs": 6,
+    "frozen_reason": "Judgment call: >=6 consecutive identical non-zero readings (~90 min at 15-min cadence) indicates a stuck RTU register.",
+    "dropout_gap_minutes": 35.0,
+    "dropout_reason": "Judgment call: >35 min gap indicates missed polling intervals beyond normal 15-min cadence + late stamp.",
+    "spike_z_on": 7.0,
+    "spike_z_off": 4.0,
+    "spike_reason": "Judgment call: robust z-score >=7 on single/short isolated sample signals a spike; 4.0 hysteresis clears it.",
+    "drift_reason": "Judgment call: one-day median must leave the sensor's own fit-window range by half again, for 3 hours.",
+    "drift_witness_z": 2.0,
+    "drift_witness_reason": "Judgment call: if any other sensor on the device is also this far from normal, the process moved, not the sensor.",
+    "drift_min_z": 3.0,
+    "drift_fit_margin": 1.5,
+    "drift_confirm_rows": 12
+  },
+  "baseline": {
+    "min_fit_samples": 48,
+    "min_fit_reason": "Judgment call: require at least 12 hours of fit data before trusting per-device baselines.",
+    "mad_floor_frac": 0.02,
+    "mad_floor_reason": "Judgment call: floor robust scale at 2% of median so near-constant tags do not blow up z-scores."
+  },
+  "physics": {
+    "meter_c_ratio_low": 0.68,
+    "meter_freeze_c_ratio": 0.35,
+    "meter_freeze_reason": "Judgment call: near-total loss of rate with low F1 points to a plugged or frozen meter.",
+    "meter_ratio_reason": "Judgment call: rate below this share of the meter's own trailing normal signals restriction.",
+    "poc_fillage_low": 58.0,
+    "poc_fillage_reason": "Judgment call: low pump fillage (<58%) indicates gas interference or fluid pound.",
+    "poc_load_parted_ratio": 0.45,
+    "poc_load_parted_reason": "Judgment call: sudden collapse of peak/min rod load below 45% of baseline indicates parted rods.",
+    "poc_current_overload_z": 4.5,
+    "poc_current_overload_reason": "Judgment call: sustained motor current z >=4.5 indicates motor overload.",
+    "poc_tubing_leak_drop_z": -4.0,
+    "poc_tubing_leak_reason": "Judgment call: tubing pressure and rod load drop together indicates tubing leak.",
+    "cmp_vib_z_on": 4.5,
+    "cmp_vib_z_off": 2.5,
+    "cmp_vib_reason": "Judgment call: elevated frame vibration with hysteresis indicates bearing wear.",
+    "cmp_oil_drop_z": -4.0,
+    "cmp_oil_reason": "Judgment call: low oil pressure relative to speed indicates oil pressure loss.",
+    "cmp_cool_z_on": 4.0,
+    "cmp_cool_z_off": 2.2,
+    "cmp_cool_reason": "Judgment call: elevated coolant/oil/discharge temp indicates cooling fault.",
+    "cmp_trip_reason": "Contract physics: ESD active, non-NONE shutdown code, or DOWN status with zero RPM indicates compressor trip.",
+    "meter_trailing_days": 14,
+    "meter_trailing_reason": "Judgment call: long enough to outlast most faults, short enough to follow decline.",
+    "liquid_choppy_ratio": 2.0,
+    "liquid_choppy_reason": "Judgment call: liquid loading makes rate erratic; twice the meter's usual 3-hour scatter."
+  },
+  "persistence_and_merge": {
+    "min_confirm_rows": 3,
+    "min_confirm_reason": "Judgment call: require 3 consecutive rows (~45 min) to confirm an event and suppress single-sample noise.",
+    "merge_gap_minutes": 60.0,
+    "merge_reason": "Judgment call: merge fragmented alerts on the same device/type separated by <=60 min.",
+    "suppress_knockon_rate_loss": true,
+    "suppress_knockon_reason": "Contract context: suppress separate well meter rate-loss faults while feeding compressor is down/tripped.",
+    "fleet_decoy_min_devices": 12,
+    "fleet_decoy_reason": "Judgment call: if >=12 devices shift simultaneously in the same direction, treat as fleet-wide decoy (hot day / setpoint).",
+    "knockon_settle_minutes": 240.0,
+    "knockon_settle_reason": "Judgment call: line pressure and rate need a few hours to recover after equipment restarts."
+  },
+  "engine_adapter": {
+    "timeout_sec": 120.0,
+    "timeout_reason": "Judgment call: 120s default timeout keeps external engine runs bounded on a Windows laptop."
+  }
+}

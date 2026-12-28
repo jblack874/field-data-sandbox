@@ -1,0 +1,12 @@
+.venv/
+.env
+data/
+store/
+results/
+answer_key/
+wallet/
+*.pem
+*.p12
+*.sso
+__pycache__/
+.pytest_cache/

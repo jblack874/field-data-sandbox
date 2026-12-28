@@ -1,0 +1,1127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Field Data Sandbox — Trend Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js" defer></script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(#f2f4f2, #111618);
+      --panel: light-dark(#ffffff, #192024);
+      --panel-2: light-dark(#eef1ef, #212a2f);
+      --text: light-dark(#172024, #e7ecee);
+      --muted: light-dark(#546268, #99a8ae);
+      --line: light-dark(#cfd7d7, #2f3a40);
+      --accent: light-dark(#0a6c63, #4fd1c2);
+      --accent-ink: light-dark(#ffffff, #0b1d1b);
+      --warn: light-dark(#b45309, #fbbf24);
+      --danger: light-dark(#b91c1c, #f87171);
+      --ok: light-dark(#15803d, #4ade80);
+      --focus: light-dark(#0f4c81, #7dd3fc);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; max-width: 100%; overflow-x: hidden;
+      background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans);
+    }
+
+    :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    [hidden] { display: none !important; }
+
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px 16px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: 0.01em; }
+    .synthetic-badge {
+      font-size: 12px; color: var(--muted); background: var(--panel-2);
+      border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px;
+    }
+    .hdr-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    button, input, select {
+      font: inherit; color: var(--text); background: var(--panel);
+      border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; min-height: 34px;
+    }
+    button { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; cursor: pointer; }
+    button.secondary { background: var(--panel-2); color: var(--text); border-color: var(--line); font-weight: 500; }
+    button.chip { padding: 4px 8px; min-height: 28px; font-size: 12px; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .banner {
+      margin: 10px 16px 0; padding: 8px 12px; border-radius: 6px;
+      border: 1px solid var(--line); background: var(--panel); font-size: 13px;
+    }
+    .banner.error { border-color: var(--danger); color: var(--danger); }
+    .banner.warn { border-color: var(--warn); color: var(--warn); }
+
+    .auth-wrap {
+      max-width: 440px; margin: 36px auto; padding: 20px;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    }
+    .auth-wrap h2 { margin: 0 0 12px; font-size: 16px; }
+    .auth-form { display: grid; gap: 12px; }
+    .field { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+    .field input, .field select { width: 100%; }
+
+    .shell { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: calc(100vh - 58px); max-width: 100%; }
+    .sidebar {
+      border-right: 1px solid var(--line); background: var(--panel);
+      padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0;
+    }
+    .drawer-toggle { display: none; }
+    .dev-groups { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; max-height: calc(100vh - 150px); }
+    .group-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 4px 0; }
+    .dev-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+    .dev-btn {
+      width: 100%; text-align: left; background: transparent; color: var(--text);
+      border: 1px solid transparent; border-radius: 6px; padding: 6px 8px; min-height: 32px; font-weight: 400; font-size: 13px;
+    }
+    .dev-btn[aria-pressed="true"] { background: var(--panel-2); border-color: var(--accent); font-weight: 600; }
+
+    .workspace { padding: 12px 16px 28px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+    }
+    .clock-note { font-size: 12px; color: var(--warn); margin: 0; }
+    .related-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+    .meta-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    .charts-stack { display: flex; flex-direction: column; gap: 10px; }
+    .chart-card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+    .chart-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 12px; }
+    .chart-title { font-weight: 600; }
+    .chart-unit { font-family: var(--mono); color: var(--accent); }
+    .chart-box { width: 100%; height: 210px; }
+
+    .status-strip-wrap { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; }
+    .strip-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px; align-items: center; font-size: 12px; }
+    .strip-label { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .strip-segments { display: flex; height: 22px; border-radius: 4px; overflow: hidden; border: 1px solid var(--line); }
+    .strip-seg {
+      flex: 1 1 0; min-width: 3px; display: inline-flex; align-items: center; justify-content: center;
+      padding: 0; font-size: 11px; font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      border-right: 1px solid rgba(0, 0, 0, 0.12);
+    }
+
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+    .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .card-head h2 { margin: 0; font-size: 14px; }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; max-height: 360px; overflow-y: auto; }
+    table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+    th, td { padding: 6px 9px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); font-size: 12px; }
+    th:first-child, td:first-child { text-align: left; }
+    th { position: sticky; top: 0; background: var(--panel-2); color: var(--muted); font-weight: 600; z-index: 1; }
+    tbody tr.clickable { cursor: pointer; }
+    tbody tr.clickable:hover, tbody tr.clickable:focus-visible { background: var(--panel-2); }
+
+    @media (max-width: 768px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar { border-right: 0; border-bottom: 1px solid var(--line); }
+      .drawer-toggle { display: inline-flex; align-items: center; gap: 6px; }
+      .drawer-body[hidden] { display: none !important; }
+      .strip-row { grid-template-columns: 1fr; gap: 4px; }
+      .chart-box { height: 185px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Field Data Sandbox</h1>
+      <span class="synthetic-badge">All data is synthetic</span>
+    </div>
+    <div class="hdr-actions">
+      <button id="btn-theme" type="button" class="secondary chip">Theme: Auto</button>
+      <button id="btn-signout" type="button" class="secondary chip" hidden>Sign out</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" role="status" aria-live="polite" hidden></div>
+
+  <section id="auth-section" class="auth-wrap" aria-label="Sign in">
+    <h2>Sign in</h2>
+    <form id="auth-form" class="auth-form">
+      <label class="field">Username<input id="auth-user" name="username" autocomplete="username" required></label>
+      <label class="field">Password<input id="auth-pass" name="password" type="password" autocomplete="current-password" required></label>
+      <label class="field">Company ID<input id="auth-co" name="companyId" value="000" required></label>
+      <button id="auth-submit" type="submit">Sign in</button>
+    </form>
+  </section>
+
+  <div id="app-shell" class="shell" hidden>
+    <aside class="sidebar" aria-label="Devices">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <strong style="font-size:13px;">Devices</strong>
+        <button id="btn-drawer" type="button" class="secondary chip drawer-toggle" aria-expanded="false" aria-controls="drawer-body">Toggle list</button>
+      </div>
+      <div id="drawer-body" class="drawer-body">
+        <label class="field" style="margin-bottom:8px;">
+          Search devices
+          <input id="dev-search" type="search" placeholder="ID, name, or type">
+        </label>
+        <div id="dev-groups" class="dev-groups"></div>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <section class="toolbar" aria-label="Query controls">
+        <label class="field">Channel
+          <select id="sel-channel">
+            <option value="sv">Spot values (sv)</option>
+            <option value="hourly">Hourly</option>
+            <option value="daily">Daily</option>
+          </select>
+        </label>
+        <label class="field">Range
+          <select id="sel-range">
+            <option value="24h">Last 24 hours</option>
+            <option value="7d" selected>Last 7 days</option>
+            <option value="30d">Last 30 days</option>
+            <option value="all">All data</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+        <label id="lbl-start" class="field" hidden>Start (yyyy-MM-dd HH:mm:ss)
+          <input id="inp-start" type="text" placeholder="2026-06-01 00:00:00">
+        </label>
+        <label id="lbl-end" class="field" hidden>End (yyyy-MM-dd HH:mm:ss)
+          <input id="inp-end" type="text" placeholder="2026-06-22 00:00:00">
+        </label>
+        <button id="btn-apply" type="button" class="secondary">Apply</button>
+        <button id="btn-reset-zoom" type="button" class="secondary">Reset zoom</button>
+        <label class="field">Alert run
+          <select id="sel-run"><option value="">None</option></select>
+        </label>
+        <button id="btn-csv" type="button" class="secondary">Download CSV</button>
+      </section>
+
+      <p id="clock-note" class="clock-note" hidden>Hourly and daily rows use each device's own clock, which may be off by minutes or an hour.</p>
+      <div id="related-bar" class="related-bar" hidden></div>
+      <div id="meta-line" class="meta-line"></div>
+
+      <section id="charts-stack" class="charts-stack" aria-label="Trend panels"></section>
+
+      <section class="status-strip-wrap" aria-label="Status tags">
+        <div class="card-head" style="margin-bottom:0;">
+          <h2>Status &amp; Alarms (S and B fields)</h2>
+          <span id="strip-summary" style="font-size:12px;color:var(--muted);"></span>
+        </div>
+        <div id="status-strips"></div>
+      </section>
+
+      <section class="card" aria-label="Events">
+        <div class="card-head">
+          <h2>Events</h2>
+          <span id="events-status" style="font-size:12px;color:var(--muted);">No run selected</span>
+        </div>
+        <div class="table-wrap">
+          <table id="events-table"></table>
+        </div>
+      </section>
+
+      <section class="card" aria-label="Data table">
+        <div class="card-head">
+          <h2>Tabular View</h2>
+          <span id="data-status" style="font-size:12px;color:var(--muted);"></span>
+        </div>
+        <div class="table-wrap">
+          <table id="data-table"></table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+  (() => {
+    "use strict";
+
+    // Token is kept strictly in memory; never persisted to storage.
+    const state = {
+      token: null,
+      companyId: "000",
+      tags: null,
+      devices: [],
+      selectedDeviceId: null,
+      overlayDeviceIds: [],
+      channel: "sv",
+      rangeKey: "7d",
+      customStart: "",
+      customEnd: "",
+      search: "",
+      theme: "auto",
+      runs: [],
+      selectedRun: "",
+      events: [],
+      rows: [],
+      latestTime: null,
+      abortController: null,
+      pendingViewAfterAuth: false,
+      charts: [],
+      zoomRange: null,
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const PALETTE = ["#0a6c63", "#d97706", "#2563eb", "#dc2626", "#7c3aed", "#0891b2", "#4d7c0f", "#db2777"];
+
+    function setBanner(text, kind = "") {
+      const el = $("banner");
+      if (!text) {
+        el.hidden = true;
+        el.textContent = "";
+        el.className = "banner";
+        return;
+      }
+      el.hidden = false;
+      el.textContent = text;
+      el.className = kind ? `banner ${kind}` : "banner";
+    }
+
+    function applyTheme() {
+      const el = document.documentElement;
+      if (state.theme === "light") el.style.colorScheme = "light";
+      else if (state.theme === "dark") el.style.colorScheme = "dark";
+      else el.style.colorScheme = "light dark";
+      $("btn-theme").textContent = `Theme: ${state.theme[0].toUpperCase() + state.theme.slice(1)}`;
+      rebuildCharts();
+    }
+
+    function parseTsMs(ts) {
+      if (!ts || typeof ts !== "string") return NaN;
+      const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(ts.trim());
+      if (!m) return NaN;
+      return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+    }
+
+    function formatTs(ms) {
+      if (!Number.isFinite(ms)) return "";
+      const d = new Date(ms);
+      const z = (n) => String(n).padStart(2, "0");
+      return `${d.getUTCFullYear()}-${z(d.getUTCMonth() + 1)}-${z(d.getUTCDate())} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}:${z(d.getUTCSeconds())}`;
+    }
+
+    function toNumOrNull(val) {
+      if (val === null || val === undefined || val === "") return null;
+      const n = Number(val);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function deviceTypeCode(dev) {
+      const id = Number(dev.id);
+      if (id >= 10001 && id <= 10025) return "MTR";
+      if (id >= 20001 && id <= 20025) return "POC";
+      if (id >= 30001 && id <= 30003) return "CMP";
+      const t = String(dev.type || "").toLowerCase();
+      if (t.includes("meter")) return "MTR";
+      if (t.includes("rod") || t.includes("poc")) return "POC";
+      if (t.includes("comp")) return "CMP";
+      return "OTHER";
+    }
+
+    function relatedDevicesFor(devId) {
+      const id = Number(devId);
+      if (id >= 10001 && id <= 10025) {
+        const well = id - 10000;
+        const pocId = String(20000 + well);
+        const cmpId = String(well <= 8 ? 30001 : (well <= 17 ? 30002 : 30003));
+        const out = [];
+        if (state.devices.some((d) => String(d.id) === pocId)) out.push({ id: pocId, label: `Rodlift ${pocId}` });
+        if (state.devices.some((d) => String(d.id) === cmpId)) out.push({ id: cmpId, label: `Compressor ${cmpId}` });
+        return out;
+      }
+      return [];
+    }
+
+    function showAuth(message, isError = false) {
+      state.token = null;
+      $("app-shell").hidden = true;
+      $("btn-signout").hidden = true;
+      $("auth-section").hidden = false;
+      if (message) setBanner(message, isError ? "error" : "warn");
+    }
+
+    function showApp() {
+      $("auth-section").hidden = true;
+      $("app-shell").hidden = false;
+      $("btn-signout").hidden = false;
+    }
+
+    async function apiJson(path, { method = "GET", body = null, auth = true, signal = null } = {}) {
+      const headers = { "Content-Type": "application/json" };
+      if (auth && state.token) headers.Authorization = `Bearer ${state.token}`;
+      let res;
+      try {
+        res = await fetch(path, {
+          method,
+          headers,
+          body: body ? JSON.stringify(body) : null,
+          signal,
+        });
+      } catch (err) {
+        if (err && err.name === "AbortError") throw err;
+        throw new Error("Server unreachable. Check that the API is running on 127.0.0.1:8000.");
+      }
+      if (res.status === 401 && !auth) throw new Error("Wrong user name, password or company ID.");
+      if (res.status === 401) {
+        state.pendingViewAfterAuth = true;
+        showAuth("Session expired or invalid credentials (401). Sign in again to restore your view.", true);
+        throw new Error("Unauthorized");
+      }
+      let data = null;
+      try { data = await res.json(); } catch (_) { data = null; }
+      if (!res.ok) {
+        const detail = data && (data.detail || data.message) ? (data.detail || data.message) : `HTTP ${res.status}`;
+        throw new Error(detail);
+      }
+      return data;
+    }
+
+    function groupDevices() {
+      const q = state.search.trim().toLowerCase();
+      const groups = { MTR: [], POC: [], CMP: [], OTHER: [] };
+      for (const d of state.devices) {
+        const code = deviceTypeCode(d);
+        const hay = `${d.id} ${d.name || ""} ${d.type || ""} ${code}`.toLowerCase();
+        if (q && !hay.includes(q)) continue;
+        (groups[code] || groups.OTHER).push(d);
+      }
+      const labels = { MTR: "Sales Meters", POC: "Rodlift Controllers", CMP: "Compressors", OTHER: "Other" };
+      const container = $("dev-groups");
+      container.replaceChildren();
+      let count = 0;
+      for (const code of ["MTR", "POC", "CMP", "OTHER"]) {
+        const list = groups[code];
+        if (!list.length) continue;
+        const heading = document.createElement("div");
+        heading.className = "group-title";
+        heading.textContent = `${labels[code]} (${list.length})`;
+        const ul = document.createElement("ul");
+        ul.className = "dev-list";
+        for (const d of list) {
+          const li = document.createElement("li");
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "dev-btn";
+          btn.textContent = `${d.id} — ${d.name || code}`;
+          btn.setAttribute("aria-pressed", String(String(d.id) === String(state.selectedDeviceId)));
+          btn.addEventListener("click", () => selectDevice(String(d.id)));
+          li.appendChild(btn);
+          ul.appendChild(li);
+          count++;
+        }
+        container.append(heading, ul);
+      }
+      if (!count) {
+        const p = document.createElement("p");
+        p.style.cssText = "font-size:12px;color:var(--muted);margin:0;";
+        p.textContent = "No matching devices.";
+        container.appendChild(p);
+      }
+    }
+
+    function renderRelatedBar() {
+      const bar = $("related-bar");
+      bar.replaceChildren();
+      const rel = relatedDevicesFor(state.selectedDeviceId);
+      if (!rel.length) {
+        bar.hidden = true;
+        return;
+      }
+      bar.hidden = false;
+      const lbl = document.createElement("span");
+      lbl.textContent = "Related equipment:";
+      bar.appendChild(lbl);
+      for (const item of rel) {
+        const active = state.overlayDeviceIds.includes(item.id);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "secondary chip";
+        btn.textContent = active ? `Remove ${item.label}` : `+ Add ${item.label}`;
+        btn.setAttribute("aria-pressed", String(active));
+        btn.addEventListener("click", () => {
+          if (active) state.overlayDeviceIds = state.overlayDeviceIds.filter((x) => x !== item.id);
+          else state.overlayDeviceIds = [...state.overlayDeviceIds, item.id];
+          renderRelatedBar();
+          loadSeries();
+        });
+        bar.appendChild(btn);
+      }
+    }
+
+    function fieldsForDevice(devId) {
+      const dev = state.devices.find((d) => String(d.id) === String(devId));
+      const code = dev ? deviceTypeCode(dev) : "MTR";
+      const cfg = state.tags && state.tags[code];
+      return { code, fields: cfg ? cfg.fields : [] };
+    }
+
+    function computeWindow(latestTsMs) {
+      if (state.rangeKey === "custom") {
+        return { startDate: state.customStart.trim(), endDate: state.customEnd.trim() };
+      }
+      if (state.rangeKey === "all" || !Number.isFinite(latestTsMs)) {
+        return { startDate: "2026-06-01 00:00:00", endDate: "2026-08-30 00:00:00" };
+      }
+      const hours = state.rangeKey === "24h" ? 24 : (state.rangeKey === "30d" ? 24 * 30 : 24 * 7);
+      const startMs = latestTsMs - hours * 3600 * 1000;
+      return { startDate: formatTs(startMs), endDate: formatTs(latestTsMs + 1000) };
+    }
+
+    async function fetchRunsAndEvents() {
+      const sel = $("sel-run");
+      try {
+        const res = await apiJson(`/sandbox/runs?companyId=${encodeURIComponent(state.companyId)}`);
+        state.runs = Array.isArray(res.runs) ? res.runs : [];
+      } catch (err) {
+        if (err.message === "Unauthorized") return;
+        state.runs = [];
+      }
+      sel.replaceChildren(new Option("None", ""));
+      for (const r of state.runs) sel.appendChild(new Option(r, r));
+      if (!state.runs.length) {
+        $("events-status").textContent = "No runs available.";
+        renderEventsTable([]);
+        return;
+      }
+      if (state.selectedRun && state.runs.includes(state.selectedRun)) {
+        sel.value = state.selectedRun;
+      }
+      await loadSelectedRunEvents();
+    }
+
+    async function loadSelectedRunEvents() {
+      const run = state.selectedRun;
+      const forDevice = state.selectedDeviceId;
+      if (!run) {
+        state.events = [];
+        $("events-status").textContent = state.runs.length ? "No run selected." : "No runs available.";
+        renderEventsTable([]);
+        rebuildCharts();
+        return;
+      }
+      try {
+        const res = await apiJson(`/sandbox/events?run=${encodeURIComponent(run)}&companyId=${encodeURIComponent(state.companyId)}`);
+        if (forDevice !== state.selectedDeviceId || run !== state.selectedRun) return;
+        const all = Array.isArray(res.events) ? res.events : [];
+        const activeIds = new Set([Number(state.selectedDeviceId), ...state.overlayDeviceIds.map(Number)]);
+        state.events = all.filter((e) => activeIds.has(Number(e.deviceId)));
+        $("events-status").textContent = `${state.events.length} event(s) for active device(s) in run "${run}".`;
+      } catch (err) {
+        if (err.message === "Unauthorized") return;
+        state.events = [];
+        $("events-status").textContent = `Could not load run "${run}": ${err.message}`;
+      }
+      renderEventsTable(state.events);
+      rebuildCharts();
+    }
+
+    function renderEventsTable(events) {
+      const tbl = $("events-table");
+      tbl.replaceChildren();
+      const headers = ["Device", "Kind", "Type", "Score", "Start", "End", "Detected", "Reason"];
+      const trh = document.createElement("tr");
+      for (const h of headers) {
+        const th = document.createElement("th");
+        th.textContent = h;
+        trh.appendChild(th);
+      }
+      const thead = document.createElement("thead");
+      thead.appendChild(trh);
+      const tbody = document.createElement("tbody");
+
+      if (!events.length) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = headers.length;
+        td.style.textAlign = "left";
+        td.style.color = "var(--muted)";
+        td.textContent = state.selectedRun ? "No events for this device in the selected run." : "Select an alert run to view events.";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+      } else {
+        for (const ev of events) {
+          const tr = document.createElement("tr");
+          tr.className = "clickable";
+          tr.tabIndex = 0;
+          const cells = [
+            String(ev.deviceId ?? ""),
+            String(ev.kind ?? ""),
+            String(ev.type ?? ""),
+            ev.score != null && ev.score !== "" ? Number(ev.score).toFixed(2) : "",
+            String(ev.startTime ?? ""),
+            String(ev.endTime ?? ""),
+            String(ev.detectedAt ?? ""),
+            String(ev.reason ?? ""),
+          ];
+          for (const val of cells) {
+            const td = document.createElement("td");
+            td.textContent = val;
+            tr.appendChild(td);
+          }
+          const zoomToEv = () => {
+            const s = parseTsMs(ev.startTime);
+            const e = parseTsMs(ev.endTime || ev.detectedAt || ev.startTime);
+            if (!Number.isFinite(s)) return;
+            const pad = Math.max(3600 * 1000, ((Number.isFinite(e) ? e : s) - s) * 0.25);
+            state.zoomRange = [s - pad, (Number.isFinite(e) ? e : s) + pad];
+            applyZoomToCharts();
+          };
+          tr.addEventListener("click", zoomToEv);
+          tr.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); zoomToEv(); }
+          });
+          tbody.appendChild(tr);
+        }
+      }
+      tbl.append(thead, tbody);
+    }
+
+    async function loadSeries() {
+      if (!state.selectedDeviceId) return;
+      if (state.abortController) state.abortController.abort();
+      const ac = new AbortController();
+      state.abortController = ac;
+
+      $("clock-note").hidden = state.channel === "sv";
+      setBanner("");
+      $("data-status").textContent = "Loading...";
+
+      const ids = [state.selectedDeviceId, ...state.overlayDeviceIds];
+      const mergedByTime = new Map();
+      let latestMs = -Infinity;
+      const warnings = [];
+
+      try {
+        for (const devId of ids) {
+          const { fields } = fieldsForDevice(devId);
+          const qFields = fields.map((f) => ({ path: `${state.channel}/${f.id}`, title: f.title, dataType: f.dataType }));
+
+          const latestRes = await apiJson(
+            `/zdapi/log/logQuery?companyId=${encodeURIComponent(state.companyId)}&exportType=JSON`,
+            {
+              method: "POST",
+              signal: ac.signal,
+              body: {
+                deviceSelection: { deviceIds: [Number(devId)] },
+                window: { latestValues: true },
+                fields: qFields,
+              },
+            }
+          );
+          const lastRow = (latestRes.rows || [])[0];
+          if (!lastRow) {
+            if (devId === state.selectedDeviceId) {
+              state.rows = [];
+              state.latestTime = null;
+              rebuildCharts();
+              renderStatusStrips([]);
+              renderDataTable([]);
+              $("data-status").textContent = "No data file for this device.";
+              setBanner("No data rows returned for this device.", "warn");
+              return;
+            }
+            continue;
+          }
+          const lastMs = parseTsMs(lastRow.dateTime);
+          if (Number.isFinite(lastMs) && lastMs > latestMs) latestMs = lastMs;
+
+          const win = computeWindow(lastMs);
+          if (state.rangeKey === "custom" && (!win.startDate || !win.endDate)) {
+            setBanner("Enter both custom start and end timestamps (yyyy-MM-dd HH:mm:ss).", "warn");
+            return;
+          }
+          const queryRes = await apiJson(
+            `/zdapi/log/logQuery?companyId=${encodeURIComponent(state.companyId)}&exportType=JSON`,
+            {
+              method: "POST",
+              signal: ac.signal,
+              body: {
+                deviceSelection: { deviceIds: [Number(devId)] },
+                window: { startDate: win.startDate, endDate: win.endDate },
+                fields: qFields,
+              },
+            }
+          );
+          if (Array.isArray(queryRes.warnings)) warnings.push(...queryRes.warnings);
+
+          for (const r of (queryRes.rows || [])) {
+            const ms = parseTsMs(r.dateTime);
+            if (!Number.isFinite(ms)) continue;
+            let entry = mergedByTime.get(ms);
+            if (!entry) {
+              entry = { t: ms, dateTime: r.dateTime, byDevice: {} };
+              mergedByTime.set(ms, entry);
+            }
+            const devMap = {};
+            for (const f of fields) {
+              const raw = r.fields ? r.fields[`${state.channel}/${f.id}`] : null;
+              devMap[f.id] = f.dataType === "NUMBER" ? toNumOrNull(raw) : (raw === null || raw === undefined ? null : String(raw));
+            }
+            entry.byDevice[String(devId)] = devMap;
+          }
+        }
+
+        state.latestTime = Number.isFinite(latestMs) ? latestMs : null;
+        state.rows = Array.from(mergedByTime.values()).sort((a, b) => a.t - b.t);
+        state.zoomRange = null;
+
+        if (!state.rows.length) {
+          setBanner("No data in the selected time window.", "warn");
+        } else if (warnings.length) {
+          setBanner(`Warnings: ${warnings.slice(0, 3).join("; ")}`, "warn");
+        }
+
+        const firstTs = state.rows[0]?.dateTime || "";
+        const lastTs = state.rows.at(-1)?.dateTime || "";
+        $("meta-line").textContent = `Rows: ${state.rows.length} | Window: ${firstTs} to ${lastTs} | Devices: ${ids.join(", ")}`;
+        $("data-status").textContent = `Showing ${Math.min(state.rows.length, 200)} of ${state.rows.length} rows (CSV exports all).`;
+
+        rebuildCharts();
+        renderStatusStrips(state.rows);
+        renderDataTable(state.rows);
+        await loadSelectedRunEvents();
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+        if (err.message === "Unauthorized") return;
+        setBanner(err.message, "error");
+        $("data-status").textContent = "Load failed.";
+      }
+    }
+
+    function buildUnitPanels() {
+      const ids = [state.selectedDeviceId, ...state.overlayDeviceIds];
+      const panels = new Map();
+      ids.forEach((devId, dIdx) => {
+        const { code, fields } = fieldsForDevice(devId);
+        for (const f of fields) {
+          if (f.dataType !== "NUMBER") continue;
+          const group = f.unit || "OTHER";
+          if (!panels.has(group)) {
+            const title = { inH2O: "Differential pressure", PSIA: "Pressure (absolute)", PSIG: "Pressure (gauge)", degF: "Temperature", lbf: "Rod load", "%": "Runtime and fillage" }[group] || f.title;
+            panels.set(group, { key: group, title, unit: f.unit || "", series: [] });
+          }
+          const panel = panels.get(group);
+          const color = PALETTE[(dIdx * 3 + panel.series.length) % PALETTE.length];
+          panel.series.push({
+            devId: String(devId),
+            code,
+            fieldId: f.id,
+            title: f.title,
+            unit: f.unit || "",
+            color,
+          });
+        }
+      });
+      return Array.from(panels.values());
+    }
+
+    function seriesPoints(devId, fieldId) {
+      const step = { sv: 15, hourly: 60, daily: 1440 }[state.channel] * 60000;
+      const out = [];
+      let prev = null;
+      for (const r of state.rows) {
+        const devMap = r.byDevice[devId];
+        if (!devMap) continue;
+        if (prev !== null && r.t - prev > 2 * step) {
+          for (let t = prev + step; t < r.t; t += step) out.push([t, null]);
+        }
+        out.push([r.t, devMap[fieldId]]);
+        prev = r.t;
+      }
+      return out;
+    }
+
+    function disposeCharts() {
+      for (const c of state.charts) {
+        try { c.instance.dispose(); } catch (_) {}
+      }
+      state.charts = [];
+    }
+
+    function rebuildCharts() {
+      disposeCharts();
+      const stack = $("charts-stack");
+      stack.replaceChildren();
+
+      if (typeof window.echarts === "undefined") {
+        setBanner("Apache ECharts failed to load from cdn.jsdelivr.net. Check network access and reload.", "error");
+        return;
+      }
+
+      const panels = buildUnitPanels();
+      const isDark = (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches && state.theme !== "light")
+        || state.theme === "dark";
+
+      const markAreas = state.events.map((ev) => {
+        const s = parseTsMs(ev.startTime);
+        const e = parseTsMs(ev.endTime || ev.startTime);
+        if (!Number.isFinite(s)) return null;
+        return [
+          { xAxis: s, itemStyle: { color: ev.kind === "DATA_PROBLEM" ? "rgba(217,119,6,0.16)" : "rgba(220,38,38,0.16)" } },
+          { xAxis: Number.isFinite(e) ? e : s + 900000 },
+        ];
+      }).filter(Boolean);
+
+      const markLines = state.events.map((ev) => {
+        const d = parseTsMs(ev.detectedAt);
+        if (!Number.isFinite(d)) return null;
+        return { xAxis: d, label: { show: false }, lineStyle: { type: "dashed", width: 1.5, color: isDark ? "#fbbf24" : "#b45309" } };
+      }).filter(Boolean);
+
+      const instances = [];
+
+      panels.forEach((panel, pIdx) => {
+        const card = document.createElement("div");
+        card.className = "chart-card";
+        const head = document.createElement("div");
+        head.className = "chart-head";
+        const titleEl = document.createElement("span");
+        titleEl.className = "chart-title";
+        titleEl.textContent = panel.title;
+        const unitEl = document.createElement("span");
+        unitEl.className = "chart-unit";
+        unitEl.textContent = panel.unit || "value";
+        head.append(titleEl, unitEl);
+
+        const box = document.createElement("div");
+        box.className = "chart-box";
+        card.append(head, box);
+        stack.appendChild(card);
+
+        const instance = window.echarts.init(box, isDark ? "dark" : undefined, { renderer: "canvas" });
+        const seriesMetaByName = new Map();
+        const series = panel.series.map((s, sIdx) => {
+          const name = `${s.devId} ${s.title}`;
+          seriesMetaByName.set(name, s);
+          return {
+            name,
+            type: "line",
+            showSymbol: false,
+            connectNulls: false,
+            sampling: "minmax",
+            lineStyle: { width: 1.5, color: s.color },
+            itemStyle: { color: s.color },
+            data: seriesPoints(s.devId, s.fieldId),
+            markArea: sIdx === 0 && markAreas.length ? { silent: true, data: markAreas } : undefined,
+            markLine: sIdx === 0 && markLines.length ? { silent: true, symbol: "none", data: markLines } : undefined,
+          };
+        });
+
+        instance.setOption({
+          backgroundColor: "transparent",
+          animation: false,
+          useUTC: true,
+          grid: { left: 64, right: 20, top: 28, bottom: pIdx === panels.length - 1 ? 56 : 24 },
+          tooltip: {
+            trigger: "axis",
+            confine: true,
+            axisPointer: { type: "cross" },
+            formatter: (params) => {
+              if (!Array.isArray(params) || !params.length) return "";
+              const tMs = params[0].axisValue;
+              const box = document.createElement("div");
+              const add = (text) => {
+                const line = document.createElement("div");
+                line.textContent = text;
+                box.appendChild(line);
+              };
+              add(formatTs(Number(tMs)));
+              for (const item of params) {
+                const meta = seriesMetaByName.get(item.seriesName);
+                const val = Array.isArray(item.value) ? item.value[1] : item.value;
+                const missing = val === null || val === undefined || !Number.isFinite(Number(val));
+                add(`${item.seriesName}: ${missing ? "missing" : `${val} ${meta ? meta.unit : ""}`}`);
+              }
+              return box;
+            },
+          },
+          legend: { top: 0, type: "scroll", textStyle: { fontSize: 11 } },
+          xAxis: {
+            type: "time",
+            min: state.rows.length ? state.rows[0].t : undefined,
+            max: state.rows.length ? state.rows.at(-1).t : undefined,
+            axisLabel: { formatter: (v) => formatTs(Number(v)).slice(5, 16), fontSize: 11, hideOverlap: true },
+            splitLine: { show: false },
+          },
+          yAxis: {
+            type: "value",
+            scale: true,
+            name: panel.unit,
+            nameTextStyle: { fontSize: 11 },
+            axisLabel: { fontSize: 11 },
+          },
+          dataZoom: [
+            { type: "inside", xAxisIndex: 0 },
+            { type: "slider", xAxisIndex: 0, show: pIdx === panels.length - 1, height: 22, bottom: 4 },
+          ],
+          series,
+        });
+
+        instances.push({ instance, key: panel.key });
+      });
+
+      state.charts = instances;
+
+      for (const { instance } of instances) {
+        instance.group = "trend";
+        instance.on("datazoom", () => {
+          const z = instance.getOption().dataZoom[0];
+          state.zoomRange = [Number(z.startValue), Number(z.endValue)];
+        });
+      }
+      window.echarts.connect("trend");
+
+      if (state.zoomRange) applyZoomToCharts();
+    }
+
+    function applyZoomToCharts() {
+      if (!state.zoomRange) return;
+      const [startValue, endValue] = state.zoomRange;
+      for (const { instance } of state.charts) {
+        instance.dispatchAction({ type: "dataZoom", startValue, endValue });
+      }
+    }
+
+    function renderStatusStrips(rows) {
+      const wrap = $("status-strips");
+      wrap.replaceChildren();
+      const { fields } = fieldsForDevice(state.selectedDeviceId);
+      const statusFields = fields.filter((f) => f.dataType === "STRING" || f.dataType === "BOOLEAN");
+      if (!rows.length || !statusFields.length) {
+        $("strip-summary").textContent = "No status tags.";
+        return;
+      }
+      $("strip-summary").textContent = `${statusFields.length} tag(s)`;
+
+      for (const f of statusFields) {
+        const rowEl = document.createElement("div");
+        rowEl.className = "strip-row";
+        const lbl = document.createElement("div");
+        lbl.className = "strip-label";
+        lbl.textContent = `${f.id} ${f.title}`;
+
+        const segs = document.createElement("div");
+        segs.className = "strip-segments";
+
+        const spans = [];
+        for (const r of rows) {
+          const devMap = r.byDevice[state.selectedDeviceId];
+          if (!devMap) continue;
+          const val = devMap[f.id];
+          const txt = val === null || val === undefined ? "N/A" : String(val);
+          const last = spans.at(-1);
+          if (last && last.txt === txt) { last.n++; last.end = r.dateTime; }
+          else spans.push({ txt, n: 1, start: r.dateTime, end: r.dateTime });
+        }
+        for (const { txt, n, start, end } of spans) {
+          const seg = document.createElement("div");
+          seg.className = "strip-seg";
+          seg.style.flexGrow = n;
+          seg.textContent = txt;
+          seg.title = `${f.title} = ${txt}, ${start} to ${end}`;
+
+          let bg = "rgba(148, 163, 184, 0.25)";
+          if (f.dataType === "BOOLEAN") {
+            bg = txt === "true" ? "rgba(220, 38, 38, 0.45)" : "rgba(22, 163, 74, 0.25)";
+          } else if (txt === "SHUT_IN" || txt === "DOWN" || txt === "IDLE") {
+            bg = "rgba(217, 119, 6, 0.35)";
+          } else if (txt === "FLOWING" || txt === "RUNNING" || txt === "PUMPING") {
+            bg = "rgba(10, 108, 99, 0.28)";
+          }
+          seg.style.background = bg;
+          segs.appendChild(seg);
+        }
+        rowEl.append(lbl, segs);
+        wrap.appendChild(rowEl);
+      }
+    }
+
+    function tableColumns() {
+      const ids = [state.selectedDeviceId, ...state.overlayDeviceIds].map(String);
+      return ids.flatMap((id) => fieldsForDevice(id).fields.map((f) => ({
+        id, field: f.id, label: `${ids.length > 1 ? `${id} ` : ""}${f.title}${f.unit ? ` (${f.unit})` : ""}`,
+      })));
+    }
+
+    function cellText(row, col) {
+      const v = (row.byDevice[col.id] || {})[col.field];
+      return v === null || v === undefined ? "" : String(v);
+    }
+
+    function renderDataTable(rows) {
+      const tbl = $("data-table");
+      tbl.replaceChildren();
+      const cols = tableColumns();
+      const thead = document.createElement("thead");
+      const trh = document.createElement("tr");
+      for (const c of ["dateTime", ...cols.map((x) => x.label)]) {
+        const th = document.createElement("th");
+        th.textContent = c;
+        trh.appendChild(th);
+      }
+      thead.appendChild(trh);
+      const tbody = document.createElement("tbody");
+      const slice = rows.slice(-200).reverse();
+      for (const r of slice) {
+        const tr = document.createElement("tr");
+        for (const text of [r.dateTime, ...cols.map((c) => cellText(r, c))]) {
+          const td = document.createElement("td");
+          td.textContent = text;
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      tbl.append(thead, tbody);
+    }
+
+    function downloadCsv() {
+      if (!state.rows.length) return;
+      const cols = tableColumns();
+      const esc = (v) => {
+        const s = v === null || v === undefined ? "" : String(v);
+        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const lines = [["dateTime", ...cols.map((c) => c.label)].map(esc).join(",")];
+      for (const r of state.rows) {
+        lines.push([r.dateTime, ...cols.map((c) => cellText(r, c))].map(esc).join(","));
+      }
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `device_${state.selectedDeviceId}_${state.channel}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    const phone = window.matchMedia("(max-width: 768px)");
+    function setDrawer(open) {
+      $("drawer-body").hidden = !open;
+      $("btn-drawer").setAttribute("aria-expanded", String(open));
+    }
+    phone.addEventListener("change", () => setDrawer(!phone.matches));
+    setDrawer(!phone.matches);
+
+    async function selectDevice(devId) {
+      if (phone.matches) setDrawer(false);
+      state.selectedDeviceId = String(devId);
+      state.overlayDeviceIds = [];
+      groupDevices();
+      renderRelatedBar();
+      await loadSeries();
+    }
+
+    $("auth-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const user = $("auth-user").value.trim();
+      const pass = $("auth-pass").value;
+      const co = $("auth-co").value.trim() || "000";
+      $("auth-submit").disabled = true;
+      setBanner("");
+      try {
+        const q = new URLSearchParams({ username: user, password: pass, companyId: co });
+        const loginRes = await apiJson(`/zdapi/auth/login?${q}`, { method: "POST", auth: false });
+        state.token = loginRes.token;
+        state.companyId = co;
+
+        if (!state.tags || !state.devices.length) {
+          const [tagsRes, devRes] = await Promise.all([
+            apiJson("/tags"),
+            apiJson(`/zdapi/search/device?companyId=${encodeURIComponent(co)}`),
+          ]);
+          state.tags = tagsRes;
+          state.devices = Array.isArray(devRes.devices) ? devRes.devices : [];
+          if (!state.selectedDeviceId && state.devices.length) {
+            state.selectedDeviceId = String(state.devices[0].id);
+          }
+        }
+        showApp();
+        groupDevices();
+        renderRelatedBar();
+        await fetchRunsAndEvents();
+        if (state.pendingViewAfterAuth && state.selectedDeviceId) {
+          state.pendingViewAfterAuth = false;
+          await loadSeries();
+        } else if (state.selectedDeviceId) {
+          await loadSeries();
+        }
+      } catch (err) {
+        if (err.message !== "Unauthorized") setBanner(err.message, "error");
+      } finally {
+        $("auth-submit").disabled = false;
+      }
+    });
+
+    $("btn-signout").addEventListener("click", () => {
+      if (state.abortController) state.abortController.abort();
+      showAuth("Signed out.");
+    });
+
+    $("btn-theme").addEventListener("click", () => {
+      state.theme = state.theme === "auto" ? "light" : (state.theme === "light" ? "dark" : "auto");
+      applyTheme();
+    });
+
+    $("btn-drawer").addEventListener("click", () => {
+      setDrawer($("drawer-body").hidden);
+    });
+
+    $("dev-search").addEventListener("input", (e) => {
+      state.search = e.target.value;
+      groupDevices();
+    });
+
+    $("sel-channel").addEventListener("change", (e) => {
+      state.channel = e.target.value;
+      loadSeries();
+    });
+
+    $("sel-range").addEventListener("change", (e) => {
+      state.rangeKey = e.target.value;
+      const isCustom = state.rangeKey === "custom";
+      $("lbl-start").hidden = !isCustom;
+      $("lbl-end").hidden = !isCustom;
+      if (!isCustom) loadSeries();
+    });
+
+    $("btn-apply").addEventListener("click", () => {
+      state.customStart = $("inp-start").value;
+      state.customEnd = $("inp-end").value;
+      loadSeries();
+    });
+
+    $("btn-reset-zoom").addEventListener("click", () => {
+      state.zoomRange = null;
+      rebuildCharts();
+    });
+
+    $("sel-run").addEventListener("change", (e) => {
+      state.selectedRun = e.target.value;
+      loadSelectedRunEvents();
+    });
+
+    $("btn-csv").addEventListener("click", downloadCsv);
+
+    window.addEventListener("resize", () => {
+      for (const { instance } of state.charts) {
+        try { instance.resize(); } catch (_) {}
+      }
+    });
+
+    window.addEventListener("DOMContentLoaded", () => {
+      if (typeof window.echarts === "undefined") {
+        setBanner("Apache ECharts failed to load from cdn.jsdelivr.net. Check network access and reload.", "error");
+      }
+    });
+  })();
+  </script>
+</body>
+</html>
