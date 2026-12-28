@@ -469,6 +469,17 @@ def test_crash_then_resume_matches_a_clean_pull(tmp_path: Path) -> None:
     assert len(one) == 120
 
 
+def test_empty_chunk_is_asked_for_again(tmp_path: Path) -> None:
+    settings = ApiSettings("http://127.0.0.1:8000", "demo", "pw", "000")
+    window = ("sv", "2026-06-01 00:00:00", "2026-06-02 00:00:00", tmp_path)
+
+    def no_data_yet(call: dict[str, Any]) -> FakeResponse:
+        return FakeResponse(200, {"rows": []}) if call["url"].endswith("/logQuery") else _day_server(call)
+
+    assert pull(ZdScadaClient(settings, session=FakeSession(no_data_yet)), *window)["rows_added"] == 0
+    assert pull(ZdScadaClient(settings, session=FakeSession(_day_server)), *window)["rows_added"] == 24
+
+
 def test_commands_report_errors_without_secrets(tmp_path: Path, monkeypatch: Any, capsys: Any) -> None:
     monkeypatch.setenv("API_BASE_URL", "http://127.0.0.1:9")
     monkeypatch.setenv("API_PASS", "hunter2")

@@ -191,7 +191,8 @@ def pull(
                 "seconds": f"{elapsed:.3f}",
                 "tries": stats.tries,
             }
-            if win_end <= datetime.now():  # a chunk that is still filling up must be pulled again later
+            # An empty chunk, or one still filling up, must be asked for again later.
+            if rows and win_end <= datetime.now():
                 append_pull_log(store_dir, log_row)
             chunks_done += 1
 

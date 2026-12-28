@@ -113,8 +113,11 @@ def main(argv: list[str] | None = None) -> int:
                 f"rows_added={summary['rows_added']} unparsed={len(summary['unparsed'])} "
                 f"warnings={len(summary['warnings'])}"
             )
-            for warning, times in Counter(str(w) for w in summary["warnings"]).items():
+            repeats = Counter(str(w) for w in summary["warnings"])
+            for warning, times in repeats.most_common(10):
                 print(f"warning ({times}x): {redact_text(warning, secrets)}")
+            if len(repeats) > 10:
+                print(f"and {len(repeats) - 10} other warnings")
             return 0
 
         if args.command == "quality":
