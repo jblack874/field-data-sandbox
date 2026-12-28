@@ -43,6 +43,9 @@
       font-size: 12px; color: var(--muted); background: var(--panel-2);
       border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px;
     }
+    .pages { display: flex; gap: 4px; margin-right: auto; }
+    .pages a { color: var(--muted); text-decoration: none; padding: 6px 10px; border-radius: 6px; }
+    .pages a[aria-current] { color: var(--text); background: var(--panel-2); font-weight: 600; }
     .hdr-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
     button, input, select {
@@ -139,6 +142,7 @@
       <h1>Field Data Sandbox</h1>
       <span class="synthetic-badge">All data is synthetic</span>
     </div>
+    <nav class="pages" aria-label="Pages"><a href="/" aria-current="page">Trends</a><a href="/workbench">Workbench</a></nav>
     <div class="hdr-actions">
       <button id="btn-theme" type="button" class="secondary chip">Theme: Auto</button>
       <button id="btn-signout" type="button" class="secondary chip" hidden>Sign out</button>
@@ -342,6 +346,7 @@
 
     function showAuth(message, isError = false) {
       state.token = null;
+      sessionStorage.removeItem("fds-session");
       $("app-shell").hidden = true;
       $("btn-signout").hidden = true;
       $("auth-section").hidden = false;
@@ -1029,7 +1034,17 @@
       try {
         const q = new URLSearchParams({ username: user, password: pass, companyId: co });
         const loginRes = await apiJson(`/zdapi/auth/login?${q}`, { method: "POST", auth: false });
-        state.token = loginRes.token;
+        sessionStorage.setItem("fds-session", JSON.stringify({ token: loginRes.token, company: co }));
+        await enterApp(loginRes.token, co);
+      } catch (err) {
+        if (err.message !== "Unauthorized") setBanner(err.message, "error");
+      } finally {
+        $("auth-submit").disabled = false;
+      }
+    });
+
+    async function enterApp(token, co) {
+        state.token = token;
         state.companyId = co;
 
         if (!state.tags || !state.devices.length) {
@@ -1053,12 +1068,7 @@
         } else if (state.selectedDeviceId) {
           await loadSeries();
         }
-      } catch (err) {
-        if (err.message !== "Unauthorized") setBanner(err.message, "error");
-      } finally {
-        $("auth-submit").disabled = false;
-      }
-    });
+    }
 
     $("btn-signout").addEventListener("click", () => {
       if (state.abortController) state.abortController.abort();
