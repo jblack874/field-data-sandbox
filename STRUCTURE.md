@@ -11,9 +11,9 @@ field-data-sandbox/
   config/                devices.json, tags.json (frozen)
   static/                index.html, the whole dashboard in one file
   detectors/             baseline detector, settings, engine adapter, example engine, tests/
-  connector/             data puller (Lane 3, not merged yet); sql/tables.sql is here now
+  connector/             data puller, quality and clock reports, Oracle loader, sql/, tests/
   scoring/               scores detector runs against answer_key/, type aliases, tests/
-  tests/                 API and data tests
+  tests/                 API, data and whole-chain tests
 ```
 
 Made on your computer, never committed or backed up: `data/`, `answer_key/`, `store/`, `results/`, `wallet/`, `.env`, `.venv/`.

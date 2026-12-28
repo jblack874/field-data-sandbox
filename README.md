@@ -23,11 +23,25 @@ Keep `answer_key/` away from your engine and from any AI helping you tune it unt
 | API server | Works: the three zdSCADA calls, alert routes, trouble mode |
 | Dashboard | Works. Alerts appear once a detector run is in `results/` |
 | Synthetic data | Works |
-| Baseline detector and engine adapter | Tests pass. Needs `store/`, which the data puller will write |
-| Data puller, Oracle loader | Not merged. Only `connector/sql/tables.sql`, never run on Oracle |
+| Baseline detector and engine adapter | Works on data the puller has stored |
+| Data puller | Works |
+| Oracle loader | Tested against a stand-in only, never on a real Oracle database |
 | Scoring | Works. Needs `answer_key/` from `gen_data.py` and a detector run |
 
-Detectors, once `store/` exists: `python -m detectors run --method baseline --run baseline`. For your own engine, set `ENGINE_CMD` and use `--method engine`; `detectors/example_engine.py` shows the file format.
+## Run the whole chain
+Keep the server running and open a second window in this folder. Start each line with `.venv\Scripts\` in front of `python`.
+
+1. `python -m connector pull --channel sv --start "2026-06-01 00:00:00" --end "2026-08-30 00:00:00"` takes about 2 minutes. Run it again any time; it skips what it already has.
+2. `python -m detectors run --method baseline --run baseline`, then refresh the page to see its alerts.
+3. `python -m scoring score --run baseline`
+
+If you make new data with `gen_data.py`, delete the `store/` folder before pulling. Otherwise the puller sees those dates as done and keeps the old data.
+
+Other puller commands: `quality --channel sv`, `clocks` (pull the hourly channel first; good to about 10 minutes), `status`, and `load-oracle --channel sv`. For Oracle, run `connector/sql/tables.sql` once, `pip install oracledb`, and set `ORACLE_USER`, `ORACLE_PASSWORD` and `ORACLE_DSN`. `connector/sql/checks.sql` checks what was loaded.
+
+To pull from another server, set `API_BASE_URL`, `API_USER`, `API_PASS` and `API_COMPANY`.
+
+For your own engine, set `ENGINE_CMD` and use `--method engine`; `detectors/example_engine.py` shows the file format.
 
 Score a run: `python -m scoring score --run baseline`. It prints totals and writes a report without giving away where the faults are; `--reveal` lists them. Compare two runs with `python -m scoring compare --runs baseline,engine1`. Every use of the key is logged, and after 10 it suggests fresh data.
 
@@ -47,8 +61,8 @@ Tests: `.venv\Scripts\python -m pytest`
 | `gen_data.py` | 90 days of data with hidden faults |
 | `detectors/` | Baseline detector, settings and engine adapter |
 | `scoring/` | Scores runs against the hidden answer key |
-| `connector/sql/` | Oracle tables |
-| `tests/`, `detectors/tests/`, `scoring/tests/` | API, data, detector and scoring tests |
+| `connector/` | Data puller, reports and optional Oracle loader |
+| `tests/`, `connector/tests/`, `detectors/tests/`, `scoring/tests/` | Tests for each part, and one for the whole chain |
 | `STRUCTURE.md` | Folder layout and what never gets committed |
 
 ## Known guesses
