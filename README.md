@@ -17,11 +17,17 @@ The first run writes 7 days of clean sample data. API docs are at `/docs`.
 
 Keep `answer_key/` away from your engine and from any AI helping you tune it until you score a run.
 
+## Workbench
+Write a calculation in the browser, see it drawn with the measurements it uses, and see the state it gives at every reading. Open **Workbench** at the top of the page. [docs/WORKBENCH.md](docs/WORKBENCH.md) has a tutorial, the language and what is not built yet.
+
+![Workbench](docs/images/workbench.png)
+
 ## Status
 | Part | State |
 |---|---|
 | API server | Works: the three zdSCADA calls, alert routes, trouble mode |
 | Dashboard | Works. Alerts appear once a detector run is in `results/` |
+| Workbench | Works: calculations, 200 formulas, states on the chart, alarms, replay, compare, revisions |
 | Synthetic data | Works |
 | Baseline detector and engine adapter | Works on data the puller has stored |
 | Data puller | Works |
@@ -51,7 +57,10 @@ Tests: `.venv\Scripts\python -m pytest`
 | Path | Purpose |
 |---|---|
 | `app.py` | API and web server |
-| `static/index.html` | Browser page |
+| `static/index.html` | Trends page |
+| `static/workbench.*`, `calc/` | Workbench page and its calculation engine |
+| `workbench_client.py` | Reads saved calculations into pandas |
+| `userdata/` | Your saved calculations and layouts. Back this folder up |
 | `config/devices.json` | 53 devices and their RTU clock offsets |
 | `config/tags.json` | 30 tags: 22 numeric, 8 status or alarm |
 | `data/` | One CSV per device |

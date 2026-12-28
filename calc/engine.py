@@ -736,7 +736,9 @@ def plain(val: Val) -> list[Any]:
         return val.data.tolist()
     if val.kind == "bool":
         return [None if v != v else v == 1 for v in val.data.tolist()]
-    return [None if v != v else v for v in np.round(val.data, 6).tolist()]
+    known = np.abs(val.data[np.isfinite(val.data)])
+    digits = 6 if len(known) and known.max() >= 1 else 12  # small results keep their digits
+    return [None if v != v else v for v in np.round(val.data, digits).tolist()]
 
 
 def state_report(run: Runner, state: Val, key: str) -> dict[str, Any]:

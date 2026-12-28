@@ -16,23 +16,28 @@ DP_FAST = rolling_avg(DP, "1h")
 DP_SLOW = rolling_avg(DP, "24h")
 DP_DEVIATION = abs(DP_FAST - DP_SLOW)
 
-# Limits you can also change below the editor. Demo values.
-WATCH_ENTER = parameter("Watch enter", 3, unit="psi")
-WATCH_CLEAR = parameter("Watch clear", 2, unit="psi")
-WARN_ENTER = parameter("Warning enter", 8, unit="psi")
-WARN_CLEAR = parameter("Warning clear", 5, unit="psi")
+# Limits you can also change below the editor. Demo values that suit the 7-day sample data.
+WATCH_ENTER = parameter("Watch enter", 0.6, unit="psi")
+WATCH_CLEAR = parameter("Watch clear", 0.4, unit="psi")
+WARN_ENTER = parameter("Warning enter", 1.2, unit="psi")
+WARN_CLEAR = parameter("Warning clear", 0.8, unit="psi")
+CRIT_ENTER = parameter("Critical enter", 1.7, unit="psi")
+CRIT_CLEAR = parameter("Critical clear", 1.2, unit="psi")
 
+# Each level must hold before it turns on, and must drop below a lower limit before it turns off.
 WATCH_ON = hysteresis(DP_DEVIATION, enter=WATCH_ENTER, clear=WATCH_CLEAR, enter_for="15m", clear_for="30m")
 WARN_ON = hysteresis(DP_DEVIATION, enter=WARN_ENTER, clear=WARN_CLEAR, enter_for="30m", clear_for="30m")
+CRIT_ON = hysteresis(DP_DEVIATION, enter=CRIT_ENTER, clear=CRIT_CLEAR, enter_for="30m", clear_for="30m")
 
 PRESSURE_STATE = state(name="Pressure state", rules=[
     ("UNKNOWN", NOT is_valid(DP_DEVIATION)),
+    ("CRITICAL", CRIT_ON),
     ("WARNING", WARN_ON),
     ("WATCH", WATCH_ON),
     ("NORMAL", True),
 ])
 
-alarm(name="Pressure differential", when=PRESSURE_STATE == "WARNING",
+alarm(name="Pressure differential", when=PRESSURE_STATE == "CRITICAL",
       message="Differential is far from its daily normal", acknowledge=True)
 
 output("DP", DP, unit="psi")

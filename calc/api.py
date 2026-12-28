@@ -316,7 +316,7 @@ def make_router(check: Callable[[str, str | None], str], field: Field, storage: 
     def latest(calc_id: int, well: int = 1, revision: int | None = None) -> dict[str, Any]:
         row, done = run_saved(calc_id, revision, well)
         return {"calculation": row["name"], "revision": row["revision"], "well": well, "time": int(done.times[-1]) * 1000,
-                "outputs": {k: {"kind": v.kind, "unit": v.unit, "value": v.at(done.n - 1)} for k, v in done.outputs.items()}}
+                "outputs": {k: {"kind": v.kind, "unit": v.unit, "value": plain(v)[-1]} for k, v in done.outputs.items()}}
 
     @router.get("/calculations/{calc_id}/events")
     def events(calc_id: int, well: int = 1, revision: int | None = None) -> dict[str, Any]:

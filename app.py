@@ -10,6 +10,7 @@ import asyncio
 import csv
 import io
 import json
+import mimetypes
 import os
 import random
 import re
@@ -28,6 +29,10 @@ from fastapi.staticfiles import StaticFiles
 from calc.api import make_router
 from calc.data import Field
 from calc.storage import Storage
+
+# Windows can have the wrong type registered for these, and browsers then refuse them.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/css", ".css")
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
