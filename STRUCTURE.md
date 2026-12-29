@@ -12,7 +12,7 @@ field-data-sandbox/
   config/                devices.json, tags.json (frozen)
   static/                index.html (trends), workbench.html/.js/.css, vendor/codemirror (the code editor, MIT)
   calc/                  calculation engine, 77 functions, 200 formulas, saved items, web routes
-  docs/                  workbench guide, the original directive, screenshots
+  docs/                  next iteration plan, workbench guide, the original directive, screenshots
   detectors/             baseline detector, settings, engine adapter, example engine, tests/
   connector/             data puller, quality and clock reports, Oracle loader, sql/, tests/
   scoring/               scores detector runs against answer_key/, type aliases, tests/

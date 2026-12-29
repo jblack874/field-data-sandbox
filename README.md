@@ -4,6 +4,11 @@ A practice SCADA site that runs on your laptop. It serves 90 days of synthetic o
 
 All data is synthetic. This project is not affiliated with or connected to zdSCADA. Never put real company data or credentials in it.
 
+## Next iteration
+**[Next iteration implementation plan](docs/NEXT_ITERATION_PLAN.md)** (draft): live data every 2 to 30 seconds, alarms that text you, and hosting on Render.
+
+Jump to: [decisions to make](docs/NEXT_ITERATION_PLAN.md#1-decisions-to-make) · [library set](docs/NEXT_ITERATION_PLAN.md#8-library-set) · [build steps](docs/NEXT_ITERATION_PLAN.md#9-build-steps) · [ChatGPT handoff](docs/NEXT_ITERATION_PLAN.md#10-chatgpt-handoff)
+
 ## Run it (Windows)
 1. Install Python 3.11 or later.
 2. Copy this folder to a local drive, outside any synced folder.
