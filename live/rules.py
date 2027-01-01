@@ -107,6 +107,7 @@ class Rules:
                                             stream.device, stream.interval_s * 1000)
         self.lost = {}
         self.expected = False
+        self.attention = set()
 
     def step(self, now: int, new: list[Reading]) -> tuple[list[Reading], list[StateEvent]]:
         """Apply one timestamp as a group, so status and value arrival order cannot change the result."""
@@ -154,12 +155,37 @@ class Rules:
             events.extend(self.rules[r.stream].step(now, r.value, status))
         return derived, events
 
+    def close_attention(self, bar, alarm):
+        """Log B33 edges on the closed time bar, with the signal quality at that boundary."""
+        name = bar.stream
+        status = self.signals[name].status
+        active = name in self.attention
+        if status in ("EXPECTED_DOWN", "NO_SIGNAL", "FROZEN"):
+            alarm = False
+            why = f"Closed quietly because the input is {status}."
+        elif status == "BRIEF_GAP" or alarm is None:
+            return []
+        elif alarm:
+            why = "B33 held for two qualifying closes. Distance or RSI(21) exceeded its usual range."
+        else:
+            why = "B33 cleared on the completed 15-minute bar."
+        if active == alarm:
+            return []
+        if alarm:
+            self.attention.add(name)
+        else:
+            self.attention.remove(name)
+        return [StateEvent("B33/" + name, STREAMS[name].device, bar.close_ts,
+                           "enter" if alarm else "exit", "ATTENTION" if alarm else "NORMAL",
+                           "ATTENTION" if active else "NORMAL", bar.close, why)]
+
     def save(self):
-        return {"calculated": self.calculated.save(), "expected": self.expected, "lost": self.lost.copy(),
+        return {"attention": sorted(self.attention), "calculated": self.calculated.save(), "expected": self.expected, "lost": self.lost.copy(),
                 "signals": {k: vars(s).copy() for k, s in self.signals.items()},
                 "timers": {k: asdict(rule.timer) for k, rule in self.rules.items()}}
 
     def load(self, saved):
+        self.attention = set(saved.get("attention", ()))
         self.calculated.load(saved["calculated"])
         self.expected, self.lost = saved["expected"], saved["lost"].copy()
         self.signals = {k: Signal(**v) for k, v in saved["signals"].items()}

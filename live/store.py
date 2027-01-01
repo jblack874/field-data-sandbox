@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 import sqlite3
 
+from live.attention import Attention
 from live.bars import FIFTEEN, MINUTE, VolumeBars
 from live.calculated import CALCULATED
 from live.contract import Reading
@@ -112,6 +113,20 @@ class Reader:
         return [{"time": t, "values": {r["stream"]: _value(r["stream"], r["value"]) for r in group}}
                 for t, group in groupby(rows, key=lambda r: r["ts"])]
 
+    def attention(self, stream):
+        """Last closed B33 and the local alarm latch. None means no published time bar."""
+        row = self.db.execute("""
+            SELECT b.close_ts, r.outputs, EXISTS(
+                SELECT 1 FROM states, json_each(states.state_json, '$.rules.attention') AS active
+                WHERE active.value=:stream
+            ) AS active
+            FROM bars b JOIN results r USING(bar_id)
+            WHERE b.stream=:stream AND b.bar_type='TIME_15M'
+            ORDER BY b.close_ts DESC LIMIT 1""", {"stream": stream}).fetchone()
+        if row:
+            return dict(close_ts=row["close_ts"], B33=json.loads(row["outputs"]).get("B33"),
+                        active=bool(row["active"]))
+
     def events(self):
         return [dict(r, stream=r["rule"].split("/")[-1]) for r in
                 self.db.execute("SELECT * FROM events ORDER BY ts,rule,kind")]
@@ -142,6 +157,41 @@ class Store(Reader):
                                 {"start": start_ms, "quick": quick})
         self.start_ms, self.until_ms, self.quick, self.total = self.db.execute(
             "SELECT start_ms,until_ms,quick,total FROM runtime").fetchone()
+
+        # The first publishable close stays fixed even when replay starts on an older day.
+        self.b33_after = (self.read_state() or {}).get("b33_after", self.start_ms)
+        if self.db.execute("""SELECT 1 FROM checkpoint WHERE bar_type='TIME_15M'
+                             AND json_type(state_json,'$.attention') IS NULL LIMIT 1""").fetchone():
+            with self.transaction():
+                self.begin_tick(self.until_ms)
+                self.b33_after = self.until_ms
+                self.db.execute("UPDATE states SET state_json=json_set(state_json,'$.b33_after',?)",
+                                (self.b33_after,))
+                self._upgrade_attention()
+
+    def _upgrade_attention(self):
+        """Rebuild pre-B33 windows from retained bars, even after raw samples expire.
+
+        Called inside the writer transaction on upgrade or rewind to a legacy anchor.
+        Fill numeric history only. Never emit retroactive alarms or notifications.
+        """
+        legacy = self.db.execute("""SELECT stream,state_json FROM checkpoint WHERE bar_type='TIME_15M'
+                                  AND json_type(state_json,'$.attention') IS NULL""").fetchall()
+        for stream, saved in legacy:
+            alarm = Attention()
+            rows = self.db.execute("""SELECT b.bar_id,b.close,r.outputs FROM bars b
+                JOIN results r USING(bar_id) WHERE b.stream=? AND b.bar_type='TIME_15M'
+                ORDER BY b.close_ts""", (stream,))
+            for bar_id, close, payload in rows:
+                outputs = json.loads(payload)
+                flag = alarm.step(close, outputs["rsi_slow"], outputs["is_frozen"])
+                if "B33" not in outputs:
+                    outputs["B33"] = flag
+                    self.db.execute("UPDATE results SET outputs=? WHERE bar_id=?", (encode(outputs), bar_id))
+            updated = json.loads(saved)
+            updated["attention"] = alarm.save()
+            self.db.execute("UPDATE checkpoint SET state_json=? WHERE stream=? AND bar_type='TIME_15M'",
+                            (encode(updated), stream))
 
     def transaction(self):
         return self.db
@@ -207,6 +257,8 @@ class Store(Reader):
             :ts,:rule,:device,:kind,:state,:previous,:value,:why)""", (asdict(e) for e in events))
         self.db.executemany("""INSERT INTO texts VALUES(:ts,:rule,'local_log')""",
                             ({"ts": e.ts, "rule": e.rule} for e in events if e.kind in ("notify", "signal_lost")))
+        if self.b33_after > self.start_ms:
+            state = dict(state, b33_after=self.b33_after)
         self.db.execute("INSERT OR REPLACE INTO states VALUES(1,:state)", {"state": encode(state)})
         self.db.execute("UPDATE runtime SET until_ms=:end, total=:total", {"end": end, "total": total})
         if end % DAY == 0:
@@ -256,7 +308,8 @@ class Store(Reader):
         self.db.execute("DELETE FROM results WHERE bar_id NOT IN (SELECT bar_id FROM bars)")
         self.db.execute("""DELETE FROM readings WHERE ts>=:start AND stream IN
                            (SELECT stream FROM streams WHERE calculated=1)""", args)
-        self.db.execute("DELETE FROM events WHERE ts>=:start", args)
+        # A B33 edge exactly at midnight closed the prior bar, already in the anchor.
+        self.db.execute("DELETE FROM events WHERE ts>:start OR (ts=:start AND rule NOT GLOB 'B33/*')", args)
         self.db.execute("DELETE FROM texts WHERE ts>=:start", args)
         self.db.execute("DELETE FROM checkpoint")
         self.db.execute("DELETE FROM states")
@@ -264,6 +317,7 @@ class Store(Reader):
             self.db.execute("INSERT INTO states VALUES(1,:state)", {"state": anchor[0]})
             self.db.executemany("""INSERT INTO checkpoint VALUES(
                 :stream,:bar_type,:last_close_ts,:state_json)""", json.loads(anchor[1]))
+            self._upgrade_attention()
 
     def audit(self):
         """Recount every scheduled input, rebuild the bars, then recalculate with the batch library."""
@@ -302,24 +356,31 @@ class Store(Reader):
         rows = self.db.execute("""SELECT b.stream,b.bar_type,b.close,r.outputs,b.close_ts FROM bars b
                LEFT JOIN results r ON b.bar_id=r.bar_id ORDER BY b.stream,b.bar_type,b.close_ts,b.sequence""")
         checked = non_null = live_actual = bad = checked_bars = 0
-        for _, history in groupby(rows, key=lambda r: (r[0], r[1])):
+        b33_checked = b33_known_live = b33_mismatches = 0
+        for (_, bar_type), history in groupby(rows, key=lambda r: (r[0], r[1])):
             group = list(history)
             checked_bars += len(group)
-            reference = batch_results([r[2] for r in group])
+            reference = batch_results([r[2] for r in group], time_bars=bar_type == "TIME_15M")
             for i, row in enumerate(group):
                 got = json.loads(row[3]) if row[3] else {}
                 for name, series in reference.items():
                     value = series[i]
                     checked += 1
-                    non_null += int(not math.isnan(value))
-                    live_actual += int(row[4] > self.start_ms and not math.isnan(value))
-                    if name not in got or (math.isnan(value) != (got[name] is None)):
-                        bad += 1
-                    elif not math.isnan(value) and abs(got[name] - value) > 1e-9:
-                        bad += 1
+                    known = not math.isnan(value)
+                    live = row[4] > self.start_ms and known
+                    non_null += int(known)
+                    live_actual += int(live)
+                    mismatch = (name not in got or known != (got[name] is not None)
+                                or (known and abs(got[name] - value) > 1e-9))
+                    bad += int(mismatch)
+                    if name == "B33":
+                        b33_checked += 1
+                        b33_known_live += int(live)
+                        b33_mismatches += int(mismatch)
         orphaned = self.db.execute("SELECT count(*) FROM results WHERE bar_id NOT IN (SELECT bar_id FROM bars)").fetchone()[0]
         return {"expected": expected, "counted": counted, "missing": missing, "duplicates": duplicates,
                 "bad_bars": bad_bars, "checked_bars": checked_bars, "bad_results": bad + orphaned,
                 "checked_results": checked, "numeric_results": non_null, "live_numeric_results": live_actual,
+                "b33_checked": b33_checked, "b33_known_live": b33_known_live, "b33_mismatches": b33_mismatches,
                 "warmup_readings": warm["readings"], "warmup_bars": warm["bars"], "events": self.events(),
                 "ok": not (missing or duplicates or bad_bars or bad or orphaned)}
