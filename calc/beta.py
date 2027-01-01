@@ -233,3 +233,4 @@ def _status(ctx, x, expected_down, brief, frozen, running):
 
 import calc.beta_more  # noqa: E402, F401  register additional Beta functions
 import calc.beta_attention  # noqa: E402, F401
+import calc.partials  # noqa: E402, F401

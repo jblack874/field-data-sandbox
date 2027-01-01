@@ -82,7 +82,7 @@ def test_metadata_and_series(client):
     lost = next(t for t in bench["tags"] if t["name"] == "BT_LOST")
     assert lost["events"][0]["end"] == START + 48 * STEP and lost["shape"]
     tags = client.get(PREFIX + "workbench").json()["tags"]
-    assert len([t for t in tags if t.get("group") == "Beta test bench"]) == 14
+    assert len([t for t in tags if t.get("group") == "Beta test bench"]) == 17
     series = client.get(PREFIX + "series", params=READINGS).json()["series"]
     assert series["BT_LOST"]["values"].count(None) == 48
     assert series["BT_STATUS"]["values"][0] == "SHUT IN"

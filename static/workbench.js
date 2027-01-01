@@ -4,6 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const STEP = 900000;
   const KEY = "fds-workbench";
+  const FINANCE_STARTER = "# Write a calculation on prices. Tickers are the names, such as NVDA.\n";
   const MAX_AXES = 24, PER_LANE = 2; // a third unit opens a new lane under the chart
   const LIGHT = ["#0a6c63", "#4f46e5", "#b5179e", "#0369a1", "#9a3412", "#525c63", "#7c3aed", "#0e7490"];
   const DARK = ["#4fd1c2", "#a5b4fc", "#f0abfc", "#7dd3fc", "#fdba74", "#cbd5e1", "#c4b5fd", "#67e8f9"];
@@ -55,10 +56,10 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     well: 1, calc: null, savedSource: "", params: {}, result: null, resultCode: null, raw: {}, rawWell: null,
     axes: [], series: {}, hiddenAuto: [], stateLine: "", showRibbon: {}, view: null, cut: null, playing: null,
     leftTab: "why", rightTab: "code", why: null, fleet: null, compare: null, fav: [], recent: [], theme: "auto", run: 0,
-    applied: [], calcOn: true, streamsOpen: true, panel: null, learn: false, signals: null, page: {},
+    mode: "ops", bars: null, saved: {}, applied: [], calcOn: true, streamsOpen: true, panel: null, learn: false, signals: null, page: {},
   };
   // The page parts (static/page-*.js) load first and fill these in. Nothing else is shared between files.
-  const hooks = { enter: [], ran: [], well: [], draw: [], theme: [], save: [], recall: [], signedOut: [] };
+  const hooks = { enter: [], ran: [], well: [], draw: [], theme: [], save: [], recall: [], mode: [], signedOut: [] };
   const fire = (name, ...a) => hooks[name].forEach((fn) => fn(...a));
   let chart = null, editor = null, marks = [], timer = null, saveTimer = null;
 
@@ -79,8 +80,22 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   }
   const fill = (el, ...kids) => { el.replaceChildren(...kids.flat(9).filter((x) => x !== null && x !== undefined && x !== false)); return el; };
   const pad = (n) => String(n).padStart(2, "0");
-  const when = (ms) => { const d = new Date(ms); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`; };
-  const hours = (x) => (x >= 48 ? `${(x / 24).toFixed(1)} days` : `${Math.floor(x)}h ${pad(Math.round((x % 1) * 60))}m`);
+  const finance = () => S.mode === "finance";
+  const clock = (ms) => { const d = new Date(ms); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`; };
+  /** The time a reading is shown with. Prices sit in consecutive slots, so their real time is looked up. */
+  const when = (ms) => (!finance() || !S.bars || !S.bars.length ? clock(ms) : S.bars[Math.max(0, Math.min(S.bars.length - 1, Math.round((ms - S.ref.market.start) / STEP)))]);
+  const bars = (n) => `${Math.round(n).toLocaleString("en-US")} bar${Math.round(n) === 1 ? "" : "s"}`;
+  const MINUTES = { m: 1, minute: 1, h: 60, hour: 60, d: 1440, day: 1440, obs: 15, week: 10080 };
+  /** "7d" in words. On prices one 15-minute step is one bar, so it reads as 672 bars. */
+  function span(text, long) { const m = /^(\d+(?:\.\d+)?)(m|h|d|obs)$/.exec(text); if (!m) return String(text); if (finance()) return bars(m[1] * MINUTES[m[2]] / 15); return long ? `${m[1]} ${{ m: "minute", h: "hour", d: "day", obs: "reading" }[m[2]]}${m[1] === "1" ? "" : "s"}` : m[0]; }
+  /** Lengths of time inside a sentence, turned into bars on the Finance side. */
+  function inBars(text) {
+    if (!finance() || !text) return text;
+    const spelled = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+    return String(text).replace(/\b(two|three|four|five|six|seven|eight|nine|ten)(?=[ -](minute|hour|day|week)s?\b)/gi, (w) => spelled.indexOf(w.toLowerCase())).replace(/\b(\d+(?:\.\d+)?)([ -]?)(minute|hour|day|week)(s?)\b/gi, (_, n, gap, unit) => (gap === "-" ? `${Math.round(n * MINUTES[unit.toLowerCase()] / 15).toLocaleString("en-US")}-bar` : bars(n * MINUTES[unit.toLowerCase()] / 15)))
+      .replace(/\bper hour\b/gi, "per bar").replace(/\b(a|one) day\b/gi, "96 bars").replace(/\b(a|an|one) (hour|week|month)\b/gi, (_, a, u) => bars({ hour: 4, week: 672, month: 2880 }[u.toLowerCase()])).replace(/\blast hour\b/gi, "last 4 bars").replace(/\bday average\b/gi, "96-bar average");
+  }
+  const hours = (x) => (finance() ? bars(x * 4) : x >= 48 ? `${(x / 24).toFixed(1)} days` : `${Math.floor(x)}h ${pad(Math.round((x % 1) * 60))}m`);
   const pct = (x) => `${(100 * x).toFixed(1)}%`;
   function num(v, unit) {
     if (v === null || v === undefined) return "missing";
@@ -99,6 +114,12 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     $("banner").classList.toggle("error", Boolean(error));
   }
 
+  /** On the Finance side the "well" is the bar length, which the server takes as a market. */
+  function addressed(b) { if (!b || typeof b !== "object") return b; const out = { ...b }; if (typeof b.well === "string") { out.market = b.well; out.well = 1; } for (const k of ["a", "b"]) if (b[k] && b[k].source !== undefined) out[k] = addressed(b[k]); return out; }
+  const seriesPath = (names) => { const tags = encodeURIComponent(names.join(",")); return finance() ? `/sandbox/market/series?interval=${S.well}&tags=${tags}` : `/sandbox/series?well=${S.well}&tags=${tags}`; };
+  const thisWell = () => S.ref.wells.find((w) => w.well === S.well);
+  const home = () => S.ref.tags[0].type === "STK" ? S.ref.tags[0].names[0] : "TP";
+
   async function api(path, options = {}) {
     const url = new URL(path, location.origin);
     if (!url.searchParams.has("companyId")) url.searchParams.set("companyId", S.company);
@@ -107,7 +128,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
       res = await fetch(url, {
         method: options.method || "GET", signal: options.signal,
         headers: { "Content-Type": "application/json", ...(S.token ? { Authorization: `Bearer ${S.token}` } : {}) },
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        body: options.body === undefined ? undefined : JSON.stringify(path.startsWith("/sandbox/layouts") ? options.body : addressed(options.body)),
       });
     } catch (err) {
       if (err.name === "AbortError") throw err;
@@ -131,19 +152,21 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
 
   function signedOut(text) {
     S.token = null; sessionStorage.removeItem("fds-session"); stopReplay(); fire("signedOut");
-    $("app").hidden = true; $("auth").hidden = false; $("learn-wrap").hidden = $("panel-buttons").hidden = true; $("btn-signout").hidden = true; $("well-label").hidden = true;
+    $("app").hidden = true; $("auth").hidden = false; $("learn-wrap").hidden = $("panel-buttons").hidden = true; $("btn-signout").hidden = true; $("well-label").hidden = $("interval").hidden = true;
     banner(text, true);
   }
 
+  /** What one side, Operations or Finance, comes back to. */
+  const snapshot = () => ({
+    source: editor.getValue(), name: $("calc-name").value, params: S.params, calc: S.calc && { id: S.calc.id, revision: S.calc.revision, name: S.calc.name }, savedSource: S.savedSource, well: S.well, layout: layoutBody(),
+    calcOn: S.calcOn, view: S.view ? S.view.name : S.page.view, ...Object.assign({}, ...hooks.save.map((fn) => fn())),
+  });
   function remember() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       try {
-        localStorage.setItem(KEY, JSON.stringify({
-          source: editor.getValue(), name: $("calc-name").value, params: S.params, calc: S.calc && { id: S.calc.id, revision: S.calc.revision, name: S.calc.name },
-          savedSource: S.savedSource, well: S.well, layout: layoutBody(), fav: S.fav, recent: S.recent, theme: S.theme, right: $("app").style.getPropertyValue("--right"),
-          calcOn: S.calcOn, streamsOpen: S.streamsOpen, panel: S.panel, learn: S.learn, view: S.view && S.view.name, ...Object.assign({}, ...hooks.save.map((fn) => fn())),
-        }));
+        S.saved[S.mode] = snapshot();
+        localStorage.setItem(KEY, JSON.stringify({ ...S.saved.ops, finance: S.saved.finance, mode: S.mode, fav: S.fav, recent: S.recent, theme: S.theme, right: $("app").style.getPropertyValue("--right"), streamsOpen: S.streamsOpen, panel: S.panel, learn: S.learn }));
       } catch { /* browser storage is a convenience only */ }
     }, 250);
   }
@@ -153,7 +176,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     return old;
   }
 
-  const layoutBody = () => ({ axes: S.axes, series: S.series, hiddenAuto: S.hiddenAuto, stateLine: S.stateLine, showRibbon: S.showRibbon, applied: S.applied, calcOn: S.calcOn });
+  const layoutBody = () => ({ axes: S.axes, series: S.series, hiddenAuto: S.hiddenAuto, stateLine: S.stateLine, showRibbon: S.showRibbon, applied: S.applied, calcOn: S.calcOn, mode: S.mode });
   function useLayout(body) {
     S.axes = Array.isArray(body.axes) ? body.axes : []; S.axes.forEach((a, i) => { a.lane = a.lane || Math.floor(i / PER_LANE) + 1; }); // layouts saved before lanes existed
     S.series = body.series || {}; S.hiddenAuto = body.hiddenAuto || [];
@@ -176,6 +199,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
 
   async function run() {
     const turn = ++S.run;
+    if (S.page.noPrices()) return;
     const body = codeBody();
     const result = await api("/sandbox/calculations/preview", { method: "POST", body });
     if (turn !== S.run) return;
@@ -184,16 +208,17 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
       $("chart-note").textContent = "Showing the last version that worked. Fix the problem under the editor to update it.";
       if (S.result && S.result.well === S.well) return;
       // The streams must still draw when the code in the editor does not run.
-      const only = await api(`/sandbox/series?well=${S.well}&tags=${S.ref.tags[0].names[0]}`);
+      const only = await api(seriesPath([S.ref.tags[0].names[0]]));
       if (turn !== S.run) return;
       S.result = { well: S.well, start: only.start, step: only.step, count: only.count, outputs: [], states: [], overlays: [], alarms: [], parameters: [], sources: {}, warnings: [] };
     } else { S.result = result; $("chart-note").textContent = ""; }
+    if (finance() && S.result.count !== S.bars.length) await useRef(); // new prices were saved while the page was open
     S.resultCode = body;
     adoptSeries();
     await loadRaw();
     if (turn !== S.run) return;
     if (S.cut !== null) S.cut = Math.min(S.cut, S.result.count);
-    if (!S.view) setRange(RANGES[S.page.view] ? S.page.view : "7d", false);
+    if (!S.view) setRange(ranges()[S.page.view] ? S.page.view : finance() ? "3 months" : "7d", false);
     renderParams(); draw(); renderLeft(); remember(); fire("ran");
   }
   /** What the code in the editor publishes, or nothing when its switch is off. */
@@ -219,7 +244,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   function oneSD() {
     if (!S.result.parameters.some((p) => p.unit === "SD")) return null;
     const m = editor.getValue().match(/^[^#\n]*\bdistance\(\s*(\w+)\s*,\s*"7d"\s*\)/m), out = m && S.result.outputs.find((o) => o.name === m[1] && o.kind === "num"), got = out && S.page.normalOf(out.values, S.cut ?? S.result.count);
-    return got && got.sd ? { ...got, name: out.name, unit: out.unit, place: S.ref.wells[S.well - 1].name || `well ${S.well}` } : null;
+    return got && got.sd ? { ...got, name: out.name, unit: out.unit, place: finance() ? `${S.well} bars` : thisWell().name } : null;
   }
   function renderParams() {
     if ($("params").contains(document.activeElement)) return;
@@ -231,7 +256,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
         if (Number.isNaN(v) || v === p.default) delete S.params[p.label]; else S.params[p.label] = v;
         e.target.blur(); saveNote(); runSoon();
       } }), p.unit ? h("span", { cls: "note" }, p.unit, one && p.unit === "SD" ? ` = ${num(p.value * one.sd, one.unit)}` : "") : "")),
-      one ? h("p", { cls: "note" }, `On ${one.place}, 1 SD of ${one.name} is ${num(one.sd, one.unit)} and its normal is ${num(one.middle, one.unit)}, from the 7 days before ${when(cutTime())}.`) : "",
+      one ? h("p", { cls: "note" }, `On ${one.place}, 1 SD of ${one.name} is ${num(one.sd, one.unit)} and its normal is ${num(one.middle, one.unit)}, from the ${span("7d")} before ${when(cutTime())}.`) : "",
       Object.keys(S.params).length ? h("button", { type: "button", cls: "link", onclick: () => { S.params = {}; saveNote(); runSoon(); } }, "Use defaults") : "");
   }
 
@@ -239,7 +264,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     if (S.rawWell !== S.well) { S.raw = {}; S.rawWell = S.well; }
     const wanted = Object.keys(S.series).filter((k) => k.startsWith("tag:")).map((k) => k.slice(4)).filter((n) => S.tagByName[n] && !S.raw[n]);
     if (!wanted.length) return;
-    const got = await api(`/sandbox/series?well=${S.well}&tags=${encodeURIComponent(wanted.join(","))}`);
+    const got = await api(seriesPath(wanted));
     if (got.start !== S.result.start || got.count !== S.result.count) S.raw = {};
     Object.assign(S.raw, got.series);
   }
@@ -277,7 +302,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
       const key = `out:${o.name}`; live.add(key);
       if (!S.series[key] && !S.hiddenAuto.includes(key)) addSeries(key, o.unit, judged.has(o.name));
     }
-    const direct = !S.calcOn ? [] : Object.values(S.result.sources).filter((s) => S.ref.wells[S.well - 1] && Object.values(S.ref.wells[S.well - 1].devices).includes(s.device));
+    const direct = !S.calcOn ? [] : Object.values(S.result.sources).filter((s) => thisWell() && Object.values(thisWell().devices).includes(s.device));
     for (const s of direct) {
       const tag = S.ref.tags.find((t) => t.field === s.field && t.title === s.title);
       if (!tag || tag.kind !== "num") continue;
@@ -442,7 +467,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
       const sig = S.signals[name], tag = S.tagByName[name]; if (!sig || !tag) continue;
       for (const x of sig.intervals) {
         if (x.state === "LIVE" || x.state === "UNKNOWN" || x.start >= cutTime() || x.end <= from || x.start >= to) continue;
-        const gap = x.state === "BRIEF_GAP" || x.state === "NO_SIGNAL", key = x.state === "FROZEN" ? `${name}${x.start}` : `${tag.type}${x.state}${x.start}${x.end}`;
+        const gap = x.state === "BRIEF_GAP" || x.state === "NO_SIGNAL", key = x.state === "FROZEN" ? `${name}${x.start}` : `${tag.type === "STK" ? name : tag.type}${x.state}${x.start}${x.end}`;
         if (!seen.has(key)) seen.set(key, { word: x.state, name, start: gap ? x.start - STEP : x.start, end: Math.min(x.end, cutTime()) });
       }
     }
@@ -493,7 +518,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     rows.forEach((r, i) => {
       grid.push({ left, right, top: r.top, height: r.height });
       xAxis.push({ type: "time", gridIndex: i, min: t0, max: t0 + R.count * STEP, axisLine: { show: i === rows.length - 1, lineStyle: { color: muted } }, axisTick: { show: i === rows.length - 1 },
-        axisLabel: { color: muted, fontSize: 11, hideOverlap: true, show: i === rows.length - 1 }, splitLine: { show: r.type !== "strip", lineStyle: { color: line, opacity: 0.45 } } });
+        axisLabel: { color: muted, fontSize: 11, hideOverlap: true, show: i === rows.length - 1, formatter: finance() ? (v) => ((to - from) / STEP > 40 ? when(v).slice(0, 10) : when(v)) : undefined }, splitLine: { show: r.type !== "strip", lineStyle: { color: line, opacity: 0.45 } } });
       if (r.type !== "main") {
         yIndex[i] = yAxis.length;
         yAxis.push(r.type === "strip" ? { type: "value", gridIndex: i, min: 0, max: 1, show: false } : { type: "value", gridIndex: i, scale: true, splitNumber: 2, axisLine: { show: true, lineStyle: { color: r.color || muted } }, axisLabel: { color: muted, fontSize: 10, hideOverlap: true, formatter: (v) => (Math.abs(v) >= 10000 ? `${+(v / 1000).toFixed(1)}k` : String(+v.toPrecision(4))) }, splitLine: { show: true, lineStyle: { color: line, opacity: 0.6 } }, axisPointer: { show: false } });
@@ -582,7 +607,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
       animation: false, useUTC: true, backgroundColor: "transparent", textStyle: { color: text }, grid, xAxis, yAxis, series, graphic, axisPointer: { link: [{ xAxisIndex: "all" }] },
       legend: { type: "scroll", icon: "roundRect", itemWidth: 12, itemHeight: 10, top: 4, left: 10, right: 10, textStyle: { color: text, fontSize: 11 }, pageTextStyle: { color: muted }, inactiveColor: muted, selectedMode: false, data: keys.map((k) => ({ name: labelOf(k), itemStyle: { color: colorOf(S.series[k]) } })) },
       dataZoom: [{ type: "inside", xAxisIndex: zoomed, startValue: from, endValue: to, filterMode: "none", minValueSpan: STEP * 4 },
-        { type: "slider", xAxisIndex: zoomed, startValue: from, endValue: to, filterMode: "none", bottom: 8, height: 18, borderColor: line, textStyle: { color: muted, fontSize: 10 }, showDataShadow: false, labelFormatter: (v) => when(v).slice(5) }],
+        { type: "slider", xAxisIndex: zoomed, startValue: from, endValue: to, filterMode: "none", bottom: 8, height: 18, borderColor: line, textStyle: { color: muted, fontSize: 10 }, showDataShadow: false, labelFormatter: (v) => (finance() ? when(v) : when(v).slice(5)) }],
       visualMap: lineAt >= 0 && by ? [{ show: false, type: "piecewise", seriesIndex: lineAt, dimension: 0, outOfRange: { color: "#94A3B8" }, pieces: spansOf(by).map((i) => ({ gte: i.start, lt: i.end, color: by.colors[i.state] })) }] : [],
       tooltip: { trigger: "axis", confine: true, axisPointer: { type: "line", lineStyle: { color: muted } }, backgroundColor: panel, borderColor: line, padding: 10, formatter: tooltip },
     }, { replaceMerge: ["series", "xAxis", "yAxis", "grid", "graphic", "visualMap"] });
@@ -611,10 +636,13 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   // ------------------------------------------------------------------ time range and replay
 
   const RANGES = { "1h": 4, "6h": 24, "24h": 96, "7d": 672, "30d": 2880, "All": Infinity };
+  // On prices a range is a count of bars. There are 7 hourly bars in a trading day and about 21 trading days in a month.
+  const ranges = () => (!finance() ? RANGES : S.well === "daily" ? { "1 month": 21, "3 months": 63, "1 year": 252, "5 years": 1260, "All": Infinity } : { "1 week": 35, "1 month": 147, "3 months": 441, "1 year": 1764, "All": Infinity });
+  function showRanges() { fill($("ranges"), Object.keys(ranges()).map((n) => h("button", { type: "button", onclick: () => setRange(n) }, n))); markRange(); }
   function setRange(name, redraw = true) {
     const end = S.cut === null ? S.result.start + S.result.count * STEP : cutTime();
-    S.view = { start: Math.max(S.result.start, end - RANGES[name] * STEP), end, name };
-    if (RANGES[name] === Infinity) S.view.start = S.result.start;
+    S.view = { start: Math.max(S.result.start, end - ranges()[name] * STEP), end, name };
+    if (ranges()[name] === Infinity) S.view.start = S.result.start;
     markRange(); if (redraw) draw();
   }
   function markRange() { for (const b of $("ranges").children) b.setAttribute("aria-pressed", String(b.textContent === (S.view && S.view.name))); }
@@ -626,9 +654,9 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     const on = S.cut !== null, slider = $("replay-at"), mode = $("mode");
     slider.max = S.result.count; slider.value = S.cut ?? S.result.count; slider.disabled = !on;
     for (const id of ["btn-back", "btn-next", "btn-stop"]) $(id).disabled = !on;
-    mode.textContent = !on ? "HISTORICAL" : S.playing ? "SIMULATED LIVE" : "PAUSED"; $("sel-speed").disabled = S.playing === "feed";
+    mode.textContent = !on ? "HISTORICAL" : S.playing ? (finance() ? "REPLAYING" : "SIMULATED LIVE") : "PAUSED"; $("sel-speed").disabled = S.playing === "feed";
     mode.className = `mode${!on ? "" : S.playing ? " live" : " paused"}`;
-    $("btn-play").textContent = S.playing ? "Pause" : on ? "Resume" : "Play as live";
+    $("btn-play").textContent = S.playing ? "Pause" : on ? "Resume" : finance() ? "Replay" : "Play as live";
     $("replay-time").textContent = on ? when(cutTime() - STEP) : "";
   }
   function moveReplay(to) {
@@ -657,7 +685,8 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   function renderLeft() {
     if (!S.result) return;
     const open = S.result.alarms.filter((a) => a.start < cutTime()).length;
-    tabs($("left-tabs"), { ...LEFT, alarms: `Alarms (${open})` }, S.leftTab, showLeft);
+    const names = { ...LEFT, alarms: `Alarms (${open})` }; if (finance()) { delete names.fleet; if (S.leftTab === "fleet") S.leftTab = "why"; }
+    tabs($("left-tabs"), names, S.leftTab, showLeft);
     const body = $("left-body");
     ({ why: whyTab, alarms: alarmTab, fleet: fleetTab, compare: compareTab, history: historyTab })[S.leftTab](body);
   }
@@ -754,7 +783,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     return fill(body, h("div", { cls: "bar" }, "A is the code in the editor. B is", h("select", { "aria-label": "Version B", onchange: (e) => { C.pick = e.target.value; } }, C.choices.map(([v, t]) => h("option", { value: v, selected: v === C.pick }, t))),
       h("button", { type: "button", onclick: go }, "Compare"), h("button", { type: "button", cls: "link", onclick: () => { C.choices = null; renderLeft(); } }, "Refresh list")),
       !R ? h("p", { cls: "note" }, "Shows where two versions disagree over all of the data. It does not say which one is right.") : [
-        C.well !== S.well ? h("p", { cls: "maybe" }, `These results are for well ${C.well}.`) : "",
+        C.well !== S.well ? h("p", { cls: "maybe" }, finance() ? `These results are for ${C.well} bars.` : `These results are for well ${C.well}.`) : "",
         h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, "A"), h("th", {}, "B"))), h("tbody", {}, h("tr", {}, h("td", {}, R.state || "State"), h("td", { style: { width: "38%" } }, strip(R.a)), h("td", { style: { width: "38%" } }, strip(R.b))),
           rows.map(([n, f]) => h("tr", {}, h("td", {}, n), h("td", {}, f(R.a)), h("td", {}, f(R.b)))))),
         R.disagreeShare === null ? h("p", {}, "The two versions do not both have a state to compare.") : h("p", {}, h("strong", {}, `They disagree ${pct(R.disagreeShare)} of the time`), `, in ${R.disagreements.length} stretches.${R.disagreements.length ? " Click one to see it." : ""}`),
@@ -800,19 +829,19 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     const host = $("tab-library");
     if (!libraryBuilt) {
       libraryBuilt = true;
-      const P = S.page, count1 = (l) => S.formulas.filter((f) => P.library(f) === l).length; let lib = P.lastLibrary || "Default";
+      const P = S.page, count1 = (l) => S.formulas.filter((f) => P.library(f) === l && P.fits(f)).length; let lib = P.lastLibrary || "Default";
       const seg = h("div", { cls: "seg", role: "group", "aria-label": "Library" }), cats = [...new Set(S.formulas.map((f) => f.category))], list = h("div", {}), count = h("span", { cls: "note" });
       const q = h("input", { type: "search", placeholder: "Search formulas, e.g. pump fillage", "aria-label": "Search formulas" }), cat = h("select", { "aria-label": "Category" }, h("option", { value: "" }, "All categories"), h("option", { value: "*" }, "Favorites"), h("option", { value: "~" }, "Recently used"), cats.map((c) => h("option", { value: c }, c)));
       const update = () => {
         fill(seg, ["Default", "Beta", "Mine"].map((l) => h("button", { type: "button", "aria-pressed": String(l === lib), onclick: () => { lib = P.lastLibrary = l; update(); } }, `${l} ${count1(l)}`)));
-        const pool = S.formulas.filter((f) => P.library(f) === lib && (cat.value === "*" ? S.fav.includes(f.id) : cat.value === "~" ? S.recent.includes(f.id) : !cat.value || f.category === cat.value) && matches(q.value, [f.id, f.name, f.description, f.formula, f.category, ...f.equipment, ...f.inputs.map((n) => (S.tagByName[n] || {}).title || "")].join(" ")));
+        const pool = S.formulas.filter((f) => P.library(f) === lib && P.fits(f) && (cat.value === "*" ? S.fav.includes(f.id) : cat.value === "~" ? S.recent.includes(f.id) : !cat.value || f.category === cat.value) && matches(q.value, [f.id, f.name, f.description, f.formula, f.category, ...f.equipment, ...f.inputs.map((n) => (S.tagByName[n] || {}).title || "")].join(" ")));
         count.textContent = `${pool.length} formula${pool.length === 1 ? "" : "s"}`;
         if (!pool.length) fill(list, h("p", { cls: "note" }, lib === "Beta" && !count1(lib) ? "The Beta formulas come with the backend update, which is not on this server yet." : lib === "Mine" && !count1(lib) ? "Nothing here yet. Build a formula in the Builder and save it to your library." : "No formula matches that search."));
         else fill(list, pool.map((f) => h("div", { cls: "item" }, h("div", { cls: "top" },
           h("button", { type: "button", cls: "star", "aria-label": `Favorite ${f.name}`, "aria-pressed": String(S.fav.includes(f.id)), onclick: (e) => { S.fav = S.fav.includes(f.id) ? S.fav.filter((x) => x !== f.id) : [...S.fav, f.id]; e.target.setAttribute("aria-pressed", String(S.fav.includes(f.id))); remember(); } }, "★"),
-          h("strong", { tabindex: 0, "data-tip": `formula:${f.id}:` }, `${f.id} ${f.name} `, P.beta(f)), P.oneStream(f) ? h("button", { type: "button", cls: "secondary chip", onclick: guard(async (e) => { if (f.preload) await P.openFormula(f.id); else { const on = drawn().filter((k) => k.startsWith("tag:")); await P.openFormula(f.id, on.length ? on[0].slice(4) : "TP"); } }), title: f.preload ? `Draws on ${f.preload.stream}, well ${f.preload.well}` : "Draws on the first stream that is on" }, "Draw it") : "", h("button", { type: "button", cls: "secondary chip", onclick: guard(async () => { const code = await P.startCode(f); S.recent = [f.id, ...S.recent.filter((x) => x !== f.id)].slice(0, 20); insertCode(code); remember(); }) }, "Add to code")),
-          h("p", {}, h("code", {}, f.formula), f.unit ? ` ${f.unit}` : ""), h("p", {}, f.description),
-          h("details", {}, h("summary", {}, "Details"), h("p", {}, `Equipment: ${f.equipment.join(", ")}. `, f.windows.length ? `Looks back ${f.windows.join(", ")}. ` : "No history needed. ", f.choices.length ? `You choose: ${f.choices.join(", ")}.` : ""), f.limitations.map((x) => h("p", {}, x)), h("p", {}, "Any limit in this formula is an editable demonstration value, not an operating limit.")))));
+          h("strong", { tabindex: 0, "data-tip": `formula:${f.id}:` }, `${f.id} ${f.name} `, P.beta(f)), P.oneStream(f) ? h("button", { type: "button", cls: "secondary chip", onclick: guard(async (e) => { if (f.preload && !finance()) await P.openFormula(f.id); else { const on = drawn().filter((k) => k.startsWith("tag:")); await P.openFormula(f.id, on.length ? on[0].slice(4) : home()); } }), title: f.preload && !finance() ? `Draws on ${f.preload.stream}, well ${f.preload.well}` : "Draws on the first stream that is on" }, "Draw it") : "", h("button", { type: "button", cls: "secondary chip", onclick: guard(async () => { const code = await P.startCode(f); S.recent = [f.id, ...S.recent.filter((x) => x !== f.id)].slice(0, 20); insertCode(code); remember(); }) }, "Add to code")),
+          h("p", {}, h("code", {}, f.formula), f.unit ? ` ${f.unit}` : ""), h("p", {}, inBars(f.description)),
+          h("details", {}, h("summary", {}, "Details"), h("p", {}, `Equipment: ${f.equipment.join(", ")}. `, f.windows.length ? `Looks back ${f.windows.map((w) => span(w)).join(", ")}. ` : "No history needed. ", f.choices.length ? `You choose: ${f.choices.join(", ")}.` : ""), f.limitations.map((x) => h("p", {}, inBars(x))), h("p", {}, "Any limit in this formula is an editable demonstration value, not an operating limit.")))));
       };
       q.addEventListener("input", update); cat.addEventListener("change", update);
       fill(host, h("div", { cls: "bar filters" }, seg, q, cat, count), list); update();
@@ -820,13 +849,13 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   }
 
   function functionDoc(f) {
-    return [h("p", {}, h("code", {}, f.syntax)), h("p", {}, f.description), h("p", {}, "Example: ", h("code", {}, f.example)), h("p", { cls: "note" }, `${f.behavior}${f.returns ? ` · gives ${f.returns}` : ""}${f.aliases.length ? ` · also ${f.aliases.join(", ")}` : ""}`), f.caution ? h("p", { cls: "note" }, f.caution) : ""];
+    return [h("p", {}, h("code", {}, f.syntax)), h("p", {}, inBars(f.description)), h("p", {}, "Example: ", h("code", {}, S.page.example(f.example))), h("p", { cls: "note" }, `${f.behavior}${f.returns ? ` · gives ${inBars(f.returns)}` : ""}${f.aliases.length ? ` · also ${f.aliases.join(", ")}` : ""}`), f.caution ? h("p", { cls: "note" }, inBars(f.caution)) : ""];
   }
   let functionsBuilt = false;
   function renderFunctions() {
     if (functionsBuilt) return; functionsBuilt = true;
     const list = h("div", {}), q = h("input", { type: "search", placeholder: "Search functions, e.g. smooth, deadband, gap", "aria-label": "Search functions" });
-    const update = () => fill(list, S.functions.filter((f) => matches(q.value, [f.name, f.description, f.behavior, ...f.aliases].join(" "))).map((f) => h("div", { cls: "item" }, h("strong", { tabindex: 0, "data-tip": `fn:${f.name}` }, f.name, f.library === "Beta" ? h("span", { cls: "beta" }, "Beta") : ""), functionDoc(f))));
+    const update = () => fill(list, S.functions.filter((f) => S.page.fnFits(f) && matches(q.value, [f.name, f.description, f.behavior, ...f.aliases].join(" "))).map((f) => h("div", { cls: "item" }, h("strong", { tabindex: 0, "data-tip": `fn:${f.name}` }, f.name, f.library === "Beta" ? h("span", { cls: "beta" }, "Beta") : ""), functionDoc(f))));
     q.addEventListener("input", update); fill($("tab-functions"), h("div", { cls: "bar filters" }, q), list); update();
   }
 
@@ -888,16 +917,16 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     const R = S.result, n = S.cut ?? R.count, a = which === "view" ? Math.max(0, Math.ceil((S.view.start - R.start) / STEP)) : 0, b = which === "view" ? Math.min(n, Math.floor((S.view.end - R.start) / STEP) + 1) : n;
     const columns = [...Object.keys(S.series).filter((k) => k.startsWith("tag:") && dataOf(k)).map((k) => [labelOf(k), dataOf(k).unit, dataOf(k).values]), ...(S.page.csvColumns ? S.page.csvColumns() : []), ...calcView().outputs.map((o) => [o.name, o.unit, o.values])];
     const cell = (v) => { let s = v === null || v === undefined ? "" : String(v); if (typeof v === "string" && /^[=+\-@\t]/.test(s)) s = `'${s}`; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-    const rows = [["dateTime", ...columns.map(([x, u]) => (u ? `${x} (${u})` : x))].map(cell).join(",")];
-    for (let i = a; i < b; i++) rows.push([`${when(R.start + i * STEP)}:00`, ...columns.map((c) => c[2][i])].map(cell).join(","));
-    download(`well-${S.well}-${which === "view" ? "visible" : "all"}.csv`, `${rows.join("\n")}\n`, "text/csv");
+    const rows = [[finance() ? (S.well === "daily" ? "date" : "New York time") : "dateTime", ...columns.map(([x, u]) => (u ? `${x} (${u})` : x))].map(cell).join(",")];
+    for (let i = a; i < b; i++) rows.push([finance() ? when(R.start + i * STEP) : `${when(R.start + i * STEP)}:00`, ...columns.map((c) => c[2][i])].map(cell).join(","));
+    download(`${finance() ? "prices" : "well"}-${S.well}-${which === "view" ? "visible" : "all"}.csv`, `${rows.join("\n")}\n`, "text/csv");
   }
 
   // ------------------------------------------------------------------ editor
 
   function words() {
     const made = [...editor.getValue().matchAll(/^[ \t]*([A-Za-z_]\w*)[ \t]*=(?!=)/gm)].map((m) => [m[1], "your variable"]), own = [...editor.getValue().matchAll(/^def\s+([A-Za-z_]\w*)/gm)].map((m) => [`${m[1]}`, "your function"]);
-    return [...new Map([...S.functions.map((f) => [f.name, f.description]), ...S.ref.tags.flatMap((t) => t.names.map((n) => [n, `${t.title}${t.unit ? `, ${t.unit}` : ""}`])), ...Object.entries(S.ref.derived), ["AND", ""], ["OR", ""], ["NOT", ""], ["True", ""], ["False", ""], ...made, ...own]).entries()];
+    return [...new Map([...S.functions.filter(S.page.fnFits).map((f) => [f.name, f.description]), ...S.ref.tags.flatMap((t) => t.names.map((n) => [n, `${t.title}${t.unit ? `, ${t.unit}` : ""}`])), ...Object.entries(S.ref.derived), ["AND", ""], ["OR", ""], ["NOT", ""], ["True", ""], ["False", ""], ...made, ...own]).entries()];
   }
   function hint(cm) {
     const cur = cm.getCursor(), line = cm.getLine(cur.line).slice(0, cur.ch), start = line.match(/[A-Za-z_]\w*$/);
@@ -913,7 +942,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   function describe(word) {
     if (S.fnByName[word]) return [h("strong", {}, word), functionDoc(S.fnByName[word])];
     const t = S.tagByName[word];
-    if (t) { const dev = S.ref.wells[S.well - 1].devices[t.type], raw = S.raw[t.names[0]]; return [h("strong", {}, t.title), h("p", {}, `${t.unit || (t.kind === "bool" ? "true/false" : "text")} · device ${dev}, tag ${t.field} · also ${t.names.filter((n) => n !== word).join(", ")}`), raw ? h("p", {}, "Latest: ", num(raw.values[raw.values.length - 1], raw.unit)) : ""]; }
+    if (t) { const dev = (thisWell().devices || {})[t.type], raw = S.raw[t.names[0]]; return [h("strong", {}, t.title), h("p", {}, t.type === "STK" ? `${t.company}, closing price in ${t.unit}` : `${t.unit || (t.kind === "bool" ? "true/false" : "text")} · device ${dev}, tag ${t.field} · also ${t.names.filter((n) => n !== word).join(", ")}`), raw ? h("p", {}, "Latest: ", num(raw.values[raw.values.length - 1], raw.unit)) : ""]; }
     if (S.ref.derived[word]) return [h("strong", {}, word), h("p", {}, h("code", {}, S.ref.derived[word]))];
     const o = S.result && S.result.outputs.find((x) => x.variable === word);
     if (o) return [h("strong", {}, word), h("p", {}, `Published as ${o.name}. Latest: ${num(o.values[o.values.length - 1], o.unit)}`), h("p", { cls: "note" }, `${pct(o.valid)} of readings valid · needs ${hours(o.lookbackHours)} of history`)];
@@ -955,47 +984,72 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     const vars = [...editor.getValue().matchAll(/^([A-Za-z_]\w*)[ \t]*=(?!=)/gm)].map((m) => m[1]);
     const inputs = () => [vars.length ? h("optgroup", { label: "Your results" }, [...new Set(vars)].map((v) => h("option", { value: v }, v))) : "", h("optgroup", { label: "Measurements" }, S.ref.tags.filter((t) => t.kind === "num").map((t) => h("option", { value: t.names[0] }, `${t.title} (${t.names[0]})`)))];
     const left = $("b-left").value, right = $("b-right").value, timed = !["-", "+", "*", "/", "absdiff"].includes($("b-op").value);
-    fill($("b-left"), inputs()); fill($("b-right"), timed ? ["30m", "1h", "2h", "6h", "12h", "24h", "72h", "7d", "30d"].map((w) => h("option", { value: w }, w)) : inputs());
-    $("b-left").value = left || "TP"; if (!$("b-left").value) $("b-left").value = "TP"; $("b-right").value = right || (timed ? "6h" : "CP"); if (!$("b-right").value) $("b-right").value = timed ? "6h" : "CP";
+    fill($("b-left"), inputs()); fill($("b-right"), timed ? ["30m", "1h", "2h", "6h", "12h", "24h", "72h", "7d", "30d"].map((w) => h("option", { value: w }, span(w))) : inputs());
+    const first = home(), second = finance() ? S.ref.tags[1].names[0] : "CP"; $("b-left").value = left || first; if (!$("b-left").value) $("b-left").value = first; $("b-right").value = right || (timed ? "6h" : second); if (!$("b-right").value) $("b-right").value = timed ? "6h" : second;
   }
 
   // ------------------------------------------------------------------ start
 
   async function setWell(w) {
-    S.well = w; $("sel-well").value = w; S.why = null; stopReplay(); S.signals = null; fire("well");
+    S.well = w; S.why = null; stopReplay(); S.signals = null; fire("well");
+    if (finance()) { S.page.view = S.view && S.view.name; S.view = null; await useRef(); showRanges(); S.page.showInterval(); } else $("sel-well").value = w;
     await run();
   }
   function applyTheme() {
     document.documentElement.style.colorScheme = S.theme === "auto" ? "light dark" : S.theme; $("btn-theme").textContent = `Theme: ${S.theme[0].toUpperCase()}${S.theme.slice(1)}`; hatch = null; if (S.result) { draw(); renderAxes(); } fire("theme");
   }
   async function refreshLayouts() {
-    const { layouts } = await api("/sandbox/layouts"); S.layouts = layouts;
+    S.layouts = (await api("/sandbox/layouts")).layouts; showLayouts();
+  }
+  function showLayouts() {
+    const layouts = S.layouts.filter((l) => (l.body.mode || "ops") === S.mode);
     fill($("sel-layout"), h("option", { value: "" }, "Layouts"), h("option", { value: "\u0000save" }, "Save this layout…"), layouts.map((l) => h("option", { value: l.name }, l.name)), layouts.length ? h("option", { value: "\u0000delete" }, "Delete a layout…") : "");
+  }
+
+  /** The streams and bar times of the side being looked at. */
+  async function useRef() {
+    if (finance()) { const market = await api(`/sandbox/market?interval=${S.well}`); S.bars = market.bars; S.ref = { tags: market.tags, derived: {}, limits: S.opsRef.limits, market, wells: ["hourly", "daily"].map((w) => ({ well: w, name: w, devices: { STK: "market" } })) }; } else { S.bars = null; S.ref = S.opsRef; }
+    for (const n of Object.keys(S.tagByName)) delete S.tagByName[n];
+    for (const t of S.ref.tags) for (const n of t.names) S.tagByName[n] = t;
+  }
+  /** Bring back one side exactly as it was left. */
+  async function useMode() {
+    const old = S.saved[S.mode] || {}, allowed = finance() ? ["hourly", "daily"] : S.opsRef.wells.map((w) => w.well);
+    clearTimeout(timer); S.well = allowed.includes(old.well) ? old.well : allowed[0]; await useRef();
+    Object.assign(S, { raw: {}, rawWell: null, result: null, signals: null, view: null, why: null, fleet: null, compare: null, cut: null, params: old.params || {}, calc: old.calc || null, savedSource: old.savedSource ?? "", applied: [], calcOn: true });
+    useLayout(structuredClone(old.layout || {})); S.calcOn = old.calcOn !== false; S.page.view = old.view; fire("recall", old);
+    if (S.calc) { const live = await api(`/sandbox/calculations/${S.calc.id}`).catch((e) => { if (e.name === "AbortError") throw e; return null; }); if (live) { S.calc = { id: live.id, name: live.name, revision: live.revision, params: JSON.stringify(live.params) }; S.savedSource = live.source; } else S.calc = null; }
+    $("calc-name").value = old.name || (finance() ? "" : "Pressure watch"); editor.setValue(old.source || (finance() ? FINANCE_STARTER : STARTER)); editor.clearHistory(); clearTimeout(timer);
+    fillBuilder(); showRanges(); showLayouts(); libraryBuilt = functionsBuilt = false; showRight(S.rightTab); showHelp(); $("sel-well").value = S.well; $("chart-note").textContent = ""; $("params").replaceChildren(); $("problems").replaceChildren(); S.page.showMode();
+  }
+  async function setMode(mode) {
+    if (mode === S.mode) return;
+    S.run += 1; clearTimeout(saveTimer); stopReplay(); S.saved[S.mode] = snapshot(); S.mode = mode; fire("well");
+    await useMode(); fire("mode"); saveNote(); await run();
   }
 
   async function enter() {
     const [ref, fns, forms] = await Promise.all([api("/sandbox/workbench"), api("/sandbox/functions"), api("/sandbox/formulas")]);
-    S.ref = ref; S.functions = fns.functions; S.formulas = forms.formulas;
+    S.ref = S.opsRef = ref; S.functions = fns.functions; S.formulas = forms.formulas;
     for (const f of S.functions) for (const n of [f.name, ...f.aliases]) S.fnByName[n] = f;
     for (const t of ref.tags) for (const n of t.names) S.tagByName[n] = t;
-    $("auth").hidden = true; $("app").hidden = false; $("learn-wrap").hidden = $("panel-buttons").hidden = false; $("btn-signout").hidden = false; $("well-label").hidden = false; banner("");
+    $("auth").hidden = true; $("app").hidden = false; $("learn-wrap").hidden = $("panel-buttons").hidden = false; $("btn-signout").hidden = false; banner("");
     if (!editor) {
       const old = recall();
-      S.params = old.params || {}; S.calc = old.calc || null; S.savedSource = old.savedSource ?? ""; S.fav = old.fav || []; S.recent = old.recent || []; useLayout(old.layout || {});
-      S.calcOn = old.calcOn !== false; S.streamsOpen = old.streamsOpen !== false; S.panel = old.panel === undefined ? (innerWidth >= 1500 ? "code" : null) : old.panel; S.learn = Boolean(old.learn); S.page.view = old.view; fire("recall", old);
-      if (S.calc) { const live = await api(`/sandbox/calculations/${S.calc.id}`).catch((e) => { if (e.name === "AbortError") throw e; return null; }); if (live) { S.calc = { id: live.id, name: live.name, revision: live.revision, params: JSON.stringify(live.params) }; S.savedSource = live.source; } else S.calc = null; }
-      S.well = ref.wells.some((w) => w.well === old.well) ? old.well : ref.wells[0].well; $("calc-name").value = old.name || "Pressure watch"; if (old.right) $("app").style.setProperty("--right", old.right);
+      S.saved = { ops: old, finance: old.finance }; S.mode = old.mode === "finance" ? "finance" : "ops"; S.fav = old.fav || []; S.recent = old.recent || [];
+      S.streamsOpen = old.streamsOpen !== false; S.panel = old.panel === undefined ? (innerWidth >= 1500 ? "code" : null) : old.panel; S.learn = Boolean(old.learn);
+      if (old.right) $("app").style.setProperty("--right", old.right);
       fill($("sel-well"), ref.wells.map((w) => h("option", { value: w.well, selected: w.well === S.well }, w.name)));
-      makeEditor(old.source || STARTER); fill($("b-op"), OPS.map(([v, t]) => h("option", { value: v }, t))); fillBuilder(); showRight("code"); showHelp();
-      fill($("ranges"), Object.keys(RANGES).map((n) => h("button", { type: "button", onclick: () => setRange(n) }, n)));
+      makeEditor(""); fill($("b-op"), OPS.map(([v, t]) => h("option", { value: v }, t)));
       chart = echarts.init($("chart"), null, { renderer: "canvas" }); let size = ""; new ResizeObserver(() => { const now = `${$("chart").clientWidth}x${$("chart").clientHeight}`; if (now === size) return; size = now; chart.resize(); if (S.result && !chart.held) draw(); }).observe($("chart"));
       chart.on("datazoom", () => { const z = chart.getOption().dataZoom[0]; S.view = { start: z.startValue, end: z.endValue, name: null }; markRange(); clearTimeout(chart.redraw); chart.redraw = setTimeout(() => (chart.held ? chart.setOption({ series: liveLines.map((l) => ({ id: l.id, data: pointsIn(l.values) })) }) : draw()), chart.held ? 25 : 90); });
       $("chart").parentElement.addEventListener("wheel", (e) => { if (chart.tall && !e.ctrlKey && !e.metaKey) e.stopPropagation(); }, { capture: true, passive: true });
       $("chart").addEventListener("pointerdown", () => { chart.held = true; });
       addEventListener("pointerup", () => { if (!chart.held) return; chart.held = false; if (S.result && S.view.name === null) setTimeout(draw, 30); });
       chart.getZr().on("click", guard(async (e) => { if (!S.result.states.length || !rows.some((r, i) => r.type === "main" && chart.containPixel({ gridIndex: i }, [e.offsetX, e.offsetY]))) return; const exact = chart.convertFromPixel({ xAxisIndex: 0 }, e.offsetX), slack = Math.max(STEP, (S.view.end - S.view.start) / 100), t = S.hover && Math.abs(S.hover - exact) <= slack ? S.hover : S.result.start + Math.round((exact - S.result.start) / STEP) * STEP; if (t >= S.result.start && t < cutTime()) await askWhy(S.why && S.result.states.some((s) => s.key === S.why.state) ? S.why.state : S.result.states[0].key, t); }));
-    }
-    fire("enter"); saveNote(); await refreshLayouts(); await run();
+      await refreshLayouts(); await useMode();
+    } else { await useRef(); S.page.showMode(); await refreshLayouts(); }
+    fire("enter"); saveNote(); await run();
   }
 
   $("auth-form").addEventListener("submit", guard(async (e) => {
@@ -1011,8 +1065,8 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   $("btn-axes").addEventListener("click", () => { const p = $("axes-panel"); p.hidden = !p.hidden; $("btn-axes").setAttribute("aria-expanded", String(!p.hidden)); renderAxes(); });
   $("sel-layout").addEventListener("change", guard(async (e) => {
     const v = e.target.value; e.target.value = ""; if (!v) return;
-    if (v === "\u0000save") { const name = await askBox("Save this chart layout", "Layout name"); if (name) { await api("/sandbox/layouts", { method: "PUT", body: { name, body: layoutBody() } }); await refreshLayouts(); } return; }
-    if (v === "\u0000delete") { const name = await choiceBox("Delete a layout", "Pick the layout to delete.", S.layouts.map((l) => l.name)); if (name) { await api(`/sandbox/layouts?name=${encodeURIComponent(name)}`, { method: "DELETE" }); await refreshLayouts(); } return; }
+    if (v === "\u0000save") { const name = await askBox("Save this chart layout", "Layout name"); if (name) { await api("/sandbox/layouts", { method: "PUT", body: { name: finance() ? `${name} (Finance)` : name, body: layoutBody() } }); await refreshLayouts(); } return; }
+    if (v === "\u0000delete") { const name = await choiceBox("Delete a layout", "Pick the layout to delete.", S.layouts.filter((l) => (l.body.mode || "ops") === S.mode).map((l) => l.name)); if (name) { await api(`/sandbox/layouts?name=${encodeURIComponent(name)}`, { method: "DELETE" }); await refreshLayouts(); } return; }
     useLayout(structuredClone(S.layouts.find((l) => l.name === v).body)); adoptSeries(); await loadRaw(); draw(); renderAxes(); remember(); fire("ran");
   }));
   $("sel-csv").addEventListener("change", (e) => { if (e.target.value) csv(e.target.value); e.target.value = ""; });
@@ -1023,7 +1077,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   $("replay-at").addEventListener("input", (e) => { pauseReplay(); moveReplay(Number(e.target.value)); });
   $("sel-speed").addEventListener("change", () => { if (S.playing) { pauseReplay(); playReplay(); } });
   $("btn-save").addEventListener("click", guard(save));
-  $("btn-new").addEventListener("click", guard(async () => { if (changed() && !(await confirmBox("Start a new calculation?", "Your unsaved changes will be lost."))) return; S.calc = null; S.savedSource = ""; S.params = {}; S.why = S.compare = S.fleet = null; freshLayout(); $("calc-name").value = ""; editor.setValue('# Write a calculation, or add one from the formula library.\n\nDP = TP - CP\n\noutput("DP", DP, unit="psi")\n'); editor.clearHistory(); showRight("code"); saveNote(); await run(); }));
+  $("btn-new").addEventListener("click", guard(async () => { if (changed() && !(await confirmBox("Start a new calculation?", "Your unsaved changes will be lost."))) return; S.calc = null; S.savedSource = ""; S.params = {}; S.why = S.compare = S.fleet = null; freshLayout(); $("calc-name").value = ""; editor.setValue(finance() ? FINANCE_STARTER : '# Write a calculation, or add one from the formula library.\n\nDP = TP - CP\n\noutput("DP", DP, unit="psi")\n'); editor.clearHistory(); showRight("code"); saveNote(); await run(); }));
   $("calc-name").addEventListener("input", remember);
   $("b-op").addEventListener("change", fillBuilder); $("builder").addEventListener("focusin", fillBuilder);
   $("builder").addEventListener("submit", (e) => {
@@ -1038,7 +1092,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   }
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => S.theme === "auto" && applyTheme());
 
-  const WB = { S, $, h, fill, api, guard, num, when, hours, css, palette, isDark, banner, remember, hooks, STEP, labelOf, dataOf, colorOf, addSeries, dropEmptyAxes, adoptSeries, loadRaw, draw: () => draw(), run, runSoon, drawn, spanAt, cutTime, inView, asSpans, tint, matches, setWell: (w) => setWell(w), setRange, moveReplay, renderReplay, renderLibrary, rebuildLibrary: () => { libraryBuilt = false; if (S.rightTab === "library") renderLibrary(); }, showRight, insertCode, hint, confirmBox, calcView, renderAxes, editor: () => editor, chart: () => chart, rows: () => rows, sizePanels: () => { if (editor) editor.refresh(); if (chart) chart.resize(); } };
+  const WB = { S, $, h, fill, api, guard, num, when, clock, hours, bars, span, inBars, finance, seriesPath, thisWell, home, setMode, css, palette, isDark, banner, remember, hooks, STEP, labelOf, dataOf, colorOf, addSeries, dropEmptyAxes, adoptSeries, loadRaw, draw: () => draw(), run, runSoon, drawn, spanAt, cutTime, inView, asSpans, tint, matches, setWell: (w) => setWell(w), setRange, moveReplay, renderReplay, renderLibrary, rebuildLibrary: () => { libraryBuilt = false; if (S.rightTab === "library") renderLibrary(); }, showRight, insertCode, hint, confirmBox, calcView, renderAxes, editor: () => editor, chart: () => chart, rows: () => rows, sizePanels: () => { if (editor) editor.refresh(); if (chart) chart.resize(); } };
   for (const part of window.FDS_PARTS || []) part(WB);
   S.theme = recall().theme || "auto"; applyTheme();
   let old = null; try { old = JSON.parse(sessionStorage.getItem("fds-session")); } catch { old = null; }

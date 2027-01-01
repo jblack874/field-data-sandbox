@@ -42,6 +42,11 @@ B03 reached -19.6341 and finished at -15.7376. B04 reached -1.0216 and finished 
 - B31 uses distance outside ±3.
 - B32 uses delta below −20.
 - B33 uses alarm is true.
+- B34 uses position below 30.
+- B35 uses room above 5.
+- B36 uses partial outside ±0.5.
+- B37 uses explained above 50.
+- B38 uses leftover below −3.
 
 B28 and B29 use each pressure tag with the steady tag as the second stream. For steady itself, the second stream is bursts. Both streams are absent in the gap test.
 
@@ -53,13 +58,17 @@ This order reflects the shape checks and the task each measure serves. It is not
 - **Understand the direction** — B04, B05, B03, B07, B23, B24, B20. Read the band and speed together. Use a slope or rank trend to check the direction over more than one reading. Review the missed checks for B07 below.
 - **Review a turn** — B13, B14, B16, B15, B09. Recovery share and elapsed time describe different parts of one event. Drift needs repeated completed recoveries.
 - **Prioritize a field review** — B33, B31, B08, B11, B28, B29, B30. Attention Alarm is the rule in use, and B11 is the older one. Check the planned status before using attention. Surprise is exactly the log of rarity and adds no independent evidence. Review the missed checks for B33, B11 below.
-- **Inspect alternatives** — B01, B02, B32, B06, B12, B17, B19, B21, B22, B25, B26. Fast and slow RSI underpin both delta and band. The product amplifies band, and both cumulative sums depend on move size. Review the missed checks for B17, B21, B25 below.
+- **Compare two streams** — B36, B37, B38. Read How Much Is Explained first. A partial and a leftover only mean something when it is high.
+- **Inspect alternatives** — B01, B02, B34, B35, B32, B06, B12, B17, B19, B21, B22, B25, B26. Fast and slow RSI underpin both delta and band. The product amplifies band, and both cumulative sums depend on move size. Review the missed checks for B17, B21, B25 below.
 
 ## Overlap across wells
 
 The matrix in BETA_CORRELATIONS.csv uses 40 days on each of 25 synthetic wells. Daily falls of different sizes and recovery times were added to tubing pressure to exercise recovery measures. The other 21 streams per well supply the comparison and breadth background. Pearson correlations use paired finite readings. True and false count as 1 and 0. A blank means constant or fewer than 100 paired readings. The cutoff is absolute r above 0.95. Joe's reserved B18 has no implementation or comparison.
 
+- B02 and B34 have r = 0.9972 across 94,650 paired readings.
+- B02 and B35 have r = -0.9972 across 94,650 paired readings.
 - B03 and B04 have r = 0.9860 across 95,400 paired readings.
+- B34 and B35 have r = -1.0000 across 94,650 paired readings.
 
 ## Where to be careful
 
@@ -106,6 +115,11 @@ The matrix in BETA_CORRELATIONS.csv uses 40 days on each of 25 synthetic wells. 
 | B31 | BT_STEADY | 0 hits, range -1.96 to 1.67 | Context only | — |
 | B32 | BT_STEADY | 0 hits, range -4.76 to 5.72 | Context only | — |
 | B33 | BT_STEADY | 4 hits, range 0 to 1 | Unwanted flag | 1783 |
+| B34 | BT_STEADY | 0 hits, range 42.2 to 59.2 | Context only | — |
+| B35 | BT_STEADY | 0 hits, range 2.91 to 4.13 | Context only | — |
+| B36 | BT_STEADY | 0 hits, range -0.0239 to 0.0593 | Context only | — |
+| B37 | BT_STEADY | 0 hits, range 9.17e-07 to 1.48 | Context only | — |
+| B38 | BT_STEADY | 0 hits, range -2.23 to 2.56 | Context only | — |
 | B01 | BT_SLOW_SLIDE | 282 hits, range 2.82e-21 to 47.8 | Pass | 6 |
 | B02 | BT_SLOW_SLIDE | 271 hits, range 0.000208 to 49.6 | Pass | 17 |
 | B03 | BT_SLOW_SLIDE | 66 hits, range -33.6 to -0.000224 | Pass | 4 |
@@ -138,6 +152,11 @@ The matrix in BETA_CORRELATIONS.csv uses 40 days on each of 25 synthetic wells. 
 | B31 | BT_SLOW_SLIDE | 272 hits, range -14.7 to -0.246 | Pass | 16 |
 | B32 | BT_SLOW_SLIDE | 188 hits, range -40.3 to -0.996 | Pass | 23 |
 | B33 | BT_SLOW_SLIDE | 155 hits, range 0 to 1 | Pass | 9 |
+| B34 | BT_SLOW_SLIDE | 255 hits, range 3.16e-06 to 49.6 | Pass | 33 |
+| B35 | BT_SLOW_SLIDE | 255 hits, range 3.6 to 7.14 | Context only | 33 |
+| B36 | BT_SLOW_SLIDE | 0 hits, range 0.0542 to 0.109 | Context only | — |
+| B37 | BT_SLOW_SLIDE | 0 hits, range 0.409 to 1.21 | Context only | — |
+| B38 | BT_SLOW_SLIDE | 268 hits, range -33.9 to -0.181 | Pass | 20 |
 | B01 | BT_HARD_DROP | 11 hits, range 2.13 to 33.7 | Pass | 1 |
 | B02 | BT_HARD_DROP | 10 hits, range 16.6 to 44.8 | Pass | 2 |
 | B03 | BT_HARD_DROP | 10 hits, range -19.6 to -4.06 | Pass | 2 |
@@ -170,6 +189,11 @@ The matrix in BETA_CORRELATIONS.csv uses 40 days on each of 25 synthetic wells. 
 | B31 | BT_HARD_DROP | 10 hits, range -29.2 to -1.2 | Pass | 2 |
 | B32 | BT_HARD_DROP | 6 hits, range -26.9 to -2.48 | Pass | 6 |
 | B33 | BT_HARD_DROP | 10 hits, range 0 to 1 | Pass | 2 |
+| B34 | BT_HARD_DROP | 9 hits, range 12.4 to 43.5 | Pass | 3 |
+| B35 | BT_HARD_DROP | 9 hits, range 4.04 to 6.25 | Context only | 3 |
+| B36 | BT_HARD_DROP | 0 hits, range -0.0285 to 0.0344 | Context only | — |
+| B37 | BT_HARD_DROP | 0 hits, range 4.04e-05 to 0.0798 | Context only | — |
+| B38 | BT_HARD_DROP | 11 hits, range -23.7 to -1.95 | Pass | 1 |
 | B01 | BT_V_SNAP | 13 hits, range 1.94 to 89.7 | Context only | 0 |
 | B02 | BT_V_SNAP | 15 hits, range 16.5 to 62 | Context only | 1 |
 | B03 | BT_V_SNAP | 12 hits, range -20.4 to 27.9 | Context only | 1 |
@@ -202,6 +226,11 @@ The matrix in BETA_CORRELATIONS.csv uses 40 days on each of 25 synthetic wells. 
 | B31 | BT_V_SNAP | 22 hits, range -29.7 to -0.912 | Context only | 2 |
 | B32 | BT_V_SNAP | 9 hits, range -27.3 to 15.3 | Context only | 5 |
 | B33 | BT_V_SNAP | 22 hits, range 0 to 1 | Context only | 2 |
+| B34 | BT_V_SNAP | 11 hits, range 12 to 69.3 | Context only | 3 |
+| B35 | BT_V_SNAP | 11 hits, range 2.19 to 6.29 | Context only | 3 |
+| B36 | BT_V_SNAP | 0 hits, range -0.0349 to 0.0413 | Context only | — |
+| B37 | BT_V_SNAP | 0 hits, range 0.00277 to 0.114 | Context only | — |
+| B38 | BT_V_SNAP | 21 hits, range -24 to 0.154 | Context only | 1 |
 | B01 | BT_DOUBLE_DOWN | 29 hits, range 0.112 to 33.7 | Pass | 1 |
 | B02 | BT_DOUBLE_DOWN | 28 hits, range 7.64 to 45.1 | Pass | 2 |
 | B03 | BT_DOUBLE_DOWN | 28 hits, range -19.4 to -1.77 | Pass | 2 |
@@ -234,6 +263,11 @@ The matrix in BETA_CORRELATIONS.csv uses 40 days on each of 25 synthetic wells. 
 | B31 | BT_DOUBLE_DOWN | 28 hits, range -57.7 to 0.259 | Pass | 2 |
 | B32 | BT_DOUBLE_DOWN | 23 hits, range -28.1 to -0.254 | Pass | 7 |
 | B33 | BT_DOUBLE_DOWN | 28 hits, range 0 to 1 | Pass | 2 |
+| B34 | BT_DOUBLE_DOWN | 26 hits, range 4.59 to 43.6 | Pass | 4 |
+| B35 | BT_DOUBLE_DOWN | 26 hits, range 4.03 to 6.81 | Context only | 4 |
+| B36 | BT_DOUBLE_DOWN | 0 hits, range -0.0425 to 0.0373 | Context only | — |
+| B37 | BT_DOUBLE_DOWN | 0 hits, range 0.000269 to 0.0945 | Context only | — |
+| B38 | BT_DOUBLE_DOWN | 29 hits, range -46.8 to -1.87 | Pass | 1 |
 | B01 | BT_STAIRS | 60 hits, range 0.00877 to 27.7 | Pass | 0 |
 | B02 | BT_STAIRS | 48 hits, range 9.75 to 41.9 | Pass | 12 |
 | B03 | BT_STAIRS | 58 hits, range -27.2 to -2.71 | Pass | 2 |
@@ -266,6 +300,11 @@ The matrix in BETA_CORRELATIONS.csv uses 40 days on each of 25 synthetic wells. 
 | B31 | BT_STAIRS | 58 hits, range -20.1 to -0.985 | Pass | 2 |
 | B32 | BT_STAIRS | 45 hits, range -36.9 to -2.31 | Pass | 15 |
 | B33 | BT_STAIRS | 59 hits, range 0 to 1 | Pass | 1 |
+| B34 | BT_STAIRS | 36 hits, range 13.5 to 39.8 | Pass | 24 |
+| B35 | BT_STAIRS | 36 hits, range 4.3 to 6.18 | Context only | 24 |
+| B36 | BT_STAIRS | 0 hits, range 0.0563 to 0.098 | Context only | — |
+| B37 | BT_STAIRS | 0 hits, range 0.313 to 0.967 | Context only | — |
+| B38 | BT_STAIRS | 52 hits, range -14.5 to -2.92 | Pass | 0 |
 | B01 | BT_SPIKE | 0 hits, range 82.6 to 82.6 | Context only | — |
 | B02 | BT_SPIKE | 0 hits, range 66.4 to 66.4 | Context only | — |
 | B03 | BT_SPIKE | 0 hits, range -0.35 to -0.35 | Context only | — |
@@ -298,6 +337,11 @@ The matrix in BETA_CORRELATIONS.csv uses 40 days on each of 25 synthetic wells. 
 | B31 | BT_SPIKE | 0 hits, range 2.55 to 2.55 | Context only | — |
 | B32 | BT_SPIKE | 0 hits, range 2.24 to 2.24 | Context only | — |
 | B33 | BT_SPIKE | 0 hits, range 0 to 0 | Pass | — |
+| B34 | BT_SPIKE | 0 hits, range 72 to 72 | Context only | — |
+| B35 | BT_SPIKE | 0 hits, range 2 to 2 | Context only | — |
+| B36 | BT_SPIKE | 0 hits, range 0.00873 to 0.00873 | Context only | — |
+| B37 | BT_SPIKE | 0 hits, range 0.00777 to 0.00777 | Context only | — |
+| B38 | BT_SPIKE | 0 hits, range 7.43 to 7.43 | Context only | — |
 | B01 | BT_BURSTS | 27 hits, range 12.8 to 92.2 | Context only | 99 |
 | B02 | BT_BURSTS | 21 hits, range 31.2 to 78.3 | Context only | 99 |
 | B03 | BT_BURSTS | 12 hits, range -13 to 11.4 | Context only | 290 |
@@ -330,6 +374,11 @@ The matrix in BETA_CORRELATIONS.csv uses 40 days on each of 25 synthetic wells. 
 | B31 | BT_BURSTS | 31 hits, range -5.09 to 5.91 | Context only | 485 |
 | B32 | BT_BURSTS | 0 hits, range -9.8 to 11.8 | Context only | — |
 | B33 | BT_BURSTS | 53 hits, range 0 to 1 | Context only | 865 |
+| B34 | BT_BURSTS | 2 hits, range 27.6 to 84.8 | Context only | 1440 |
+| B35 | BT_BURSTS | 2 hits, range 1.08 to 5.17 | Context only | 1440 |
+| B36 | BT_BURSTS | 0 hits, range -0.1 to 0.262 | Context only | — |
+| B37 | BT_BURSTS | 0 hits, range 9.17e-07 to 1.48 | Context only | — |
+| B38 | BT_BURSTS | 154 hits, range -8.88 to 9.34 | Context only | 186 |
 | B01 | BT_SNAP_FASTER | 99 hits, range 5.74 to 75.9 | Context only | 60 |
 | B02 | BT_SNAP_FASTER | 101 hits, range 24.1 to 58.8 | Context only | 61 |
 | B03 | BT_SNAP_FASTER | 100 hits, range -20.2 to 17.3 | Context only | 61 |
@@ -362,6 +411,11 @@ The matrix in BETA_CORRELATIONS.csv uses 40 days on each of 25 synthetic wells. 
 | B31 | BT_SNAP_FASTER | 151 hits, range -12.8 to 1.3 | Context only | 64 |
 | B32 | BT_SNAP_FASTER | 5 hits, range -22.2 to 7.55 | Context only | 640 |
 | B33 | BT_SNAP_FASTER | 84 hits, range 0 to 1 | Context only | 287 |
+| B34 | BT_SNAP_FASTER | 43 hits, range 21.5 to 60.7 | Context only | 62 |
+| B35 | BT_SNAP_FASTER | 43 hits, range 2.81 to 5.61 | Context only | 62 |
+| B36 | BT_SNAP_FASTER | 0 hits, range -0.0723 to 0.25 | Context only | — |
+| B37 | BT_SNAP_FASTER | 0 hits, range 1.35e-08 to 0.814 | Context only | — |
+| B38 | BT_SNAP_FASTER | 134 hits, range -12.2 to 3.95 | Context only | 61 |
 | B01 | BT_FROZEN | 0 hits, range 48.5 to 48.5 | Context only | — |
 | B02 | BT_FROZEN | 0 hits, range 49.6 to 49.6 | Context only | — |
 | B03 | BT_FROZEN | 0 hits, range -1.85 to 0.301 | Context only | — |
@@ -394,6 +448,11 @@ The matrix in BETA_CORRELATIONS.csv uses 40 days on each of 25 synthetic wells. 
 | B31 | BT_FROZEN | 0 hits, range -0.483 to -0.00444 | Context only | — |
 | B32 | BT_FROZEN | 0 hits, range -0.897 to 0.311 | Context only | — |
 | B33 | BT_FROZEN | 0 hits, range 0 to 0 | Context only | — |
+| B34 | BT_FROZEN | 0 hits, range 49.6 to 49.6 | Context only | — |
+| B35 | BT_FROZEN | 0 hits, range 3.6 to 3.6 | Context only | — |
+| B36 | BT_FROZEN | 0 hits, range 0.025 to 0.0295 | Context only | — |
+| B37 | BT_FROZEN | 0 hits, range 0.0596 to 0.0842 | Context only | — |
+| B38 | BT_FROZEN | 0 hits, range -0.279 to -0.199 | Context only | — |
 | B01 | BT_GAPS | 0 values in 115 missing slots | Pass | — |
 | B02 | BT_GAPS | 0 values in 115 missing slots | Pass | — |
 | B03 | BT_GAPS | 0 values in 115 missing slots | Pass | — |
@@ -426,6 +485,11 @@ The matrix in BETA_CORRELATIONS.csv uses 40 days on each of 25 synthetic wells. 
 | B31 | BT_GAPS | 0 values in 115 missing slots | Pass | — |
 | B32 | BT_GAPS | 0 values in 115 missing slots | Pass | — |
 | B33 | BT_GAPS | 0 values in 115 missing slots | Pass | — |
+| B34 | BT_GAPS | 0 values in 115 missing slots | Pass | — |
+| B35 | BT_GAPS | 0 values in 115 missing slots | Pass | — |
+| B36 | BT_GAPS | 0 values in 115 missing slots | Pass | — |
+| B37 | BT_GAPS | 0 values in 115 missing slots | Pass | — |
+| B38 | BT_GAPS | 0 values in 115 missing slots | Pass | — |
 | B01 | BT_LOST | 0 values in 48 missing slots | Pass | — |
 | B02 | BT_LOST | 0 values in 48 missing slots | Pass | — |
 | B03 | BT_LOST | 0 values in 48 missing slots | Pass | — |
@@ -458,6 +522,11 @@ The matrix in BETA_CORRELATIONS.csv uses 40 days on each of 25 synthetic wells. 
 | B31 | BT_LOST | 0 values in 48 missing slots | Pass | — |
 | B32 | BT_LOST | 0 values in 48 missing slots | Pass | — |
 | B33 | BT_LOST | 0 values in 48 missing slots | Pass | — |
+| B34 | BT_LOST | 0 values in 48 missing slots | Pass | — |
+| B35 | BT_LOST | 0 values in 48 missing slots | Pass | — |
+| B36 | BT_LOST | 0 values in 48 missing slots | Pass | — |
+| B37 | BT_LOST | 0 values in 48 missing slots | Pass | — |
+| B38 | BT_LOST | 0 values in 48 missing slots | Pass | — |
 | B01 | BT_SHUT_IN | 0 hits, range 58.8 to 100 | Context only | — |
 | B02 | BT_SHUT_IN | 0 hits, range 51.3 to 92.4 | Context only | — |
 | B03 | BT_SHUT_IN | 0 hits, range -1 to 26.6 | Context only | — |
@@ -490,6 +559,11 @@ The matrix in BETA_CORRELATIONS.csv uses 40 days on each of 25 synthetic wells. 
 | B31 | BT_SHUT_IN | 43 hits, range -0.36 to 28.4 | Context only | 5 |
 | B32 | BT_SHUT_IN | 0 hits, range -1.26 to 34.2 | Context only | — |
 | B33 | BT_SHUT_IN | 44 hits, range 0 to 1 | Unwanted flag | 4 |
+| B34 | BT_SHUT_IN | 0 hits, range 51.6 to 95.4 | Context only | — |
+| B35 | BT_SHUT_IN | 0 hits, range 0.326 to 3.45 | Context only | — |
+| B36 | BT_SHUT_IN | 0 hits, range -0.0209 to 0.00192 | Context only | — |
+| B37 | BT_SHUT_IN | 0 hits, range 1.4e-06 to 0.0434 | Context only | — |
+| B38 | BT_SHUT_IN | 0 hits, range 0.53 to 23.2 | Context only | — |
 | B01 | BT_STATUS | Text input | Correct rejection | — |
 | B02 | BT_STATUS | Text input | Correct rejection | — |
 | B03 | BT_STATUS | Text input | Correct rejection | — |
@@ -522,3 +596,119 @@ The matrix in BETA_CORRELATIONS.csv uses 40 days on each of 25 synthetic wells. 
 | B31 | BT_STATUS | Text input | Correct rejection | — |
 | B32 | BT_STATUS | Text input | Correct rejection | — |
 | B33 | BT_STATUS | Text input | Correct rejection | — |
+| B34 | BT_STATUS | Text input | Correct rejection | — |
+| B35 | BT_STATUS | Text input | Correct rejection | — |
+| B36 | BT_STATUS | Text input | Correct rejection | — |
+| B37 | BT_STATUS | Text input | Correct rejection | — |
+| B38 | BT_STATUS | Text input | Correct rejection | — |
+| B01 | BT_SLUG_CP | 567 hits, range 11.4 to 94.1 | Context only | 21 |
+| B02 | BT_SLUG_CP | 82 hits, range 34.9 to 64.5 | Context only | 128 |
+| B03 | BT_SLUG_CP | 974 hits, range -25.1 to 29.2 | Context only | 24 |
+| B04 | BT_SLUG_CP | 405 hits, range -0.629 to 0.794 | Context only | 24 |
+| B05 | BT_SLUG_CP | 1152 hits, range -2.04 to 1.72 | Context only | 41 |
+| B06 | BT_SLUG_CP | 433 hits, range -1.39 to 1.24 | Context only | 66 |
+| B07 | BT_SLUG_CP | 17 hits, range -4.58 to 2.17 | Context only | 208 |
+| B08 | BT_SLUG_CP | 2 hits, range 1 to 615 | Context only | 2163 |
+| B09 | BT_SLUG_CP | 634 hits, range 0 to 1 | Context only | 46 |
+| B10 | BT_SLUG_CP | 0 hits, range 0 to 0 | Context only | — |
+| B11 | BT_SLUG_CP | 0 hits, range 0 to 0 | Context only | — |
+| B12 | BT_SLUG_CP | 51 hits, range -1.98 to 2.38 | Context only | 482 |
+| B13 | BT_SLUG_CP | 1034 hits, range -0.753 to 1.39 | Context only | 47 |
+| B14 | BT_SLUG_CP | 2893 hits, range 1 to 9 | Context only | 47 |
+| B15 | BT_SLUG_CP | 383 hits, range 0 to 1.56 | Context only | 140 |
+| B16 | BT_SLUG_CP | 1293 hits, range 0.4 to 2.75 | Context only | 554 |
+| B17 | BT_SLUG_CP | 754 hits, range -0.657 to 0.722 | Context only | 66 |
+| B19 | BT_SLUG_CP | 533 hits, range 0 to 100 | Context only | 21 |
+| B20 | BT_SLUG_CP | 17 hits, range 6.29e-05 to 0.999 | Context only | 107 |
+| B21 | BT_SLUG_CP | 29 hits, range 0 to 5.83 | Context only | 141 |
+| B22 | BT_SLUG_CP | 1 hits, range 0 to 5.58 | Context only | 2185 |
+| B23 | BT_SLUG_CP | 1407 hits, range -3.14 to 3.62 | Context only | 46 |
+| B24 | BT_SLUG_CP | 324 hits, range -56 to 66 | Context only | 83 |
+| B25 | BT_SLUG_CP | 33 hits, range -1.24 to 1.21 | Context only | 22 |
+| B26 | BT_SLUG_CP | 117 hits, range 0 to 1 | Context only | 140 |
+| B27 | BT_SLUG_CP | 0 hits, range 0.644 to 1.63 | Context only | — |
+| B28 | BT_SLUG_CP | 2333 hits, range -29 to 34.2 | Context only | 24 |
+| B29 | BT_SLUG_CP | 40 hits, range 0 to 1 | Context only | 1555 |
+| B30 | BT_SLUG_CP | 19 hits, range 0.00026 to 2.79 | Context only | 1646 |
+| B31 | BT_SLUG_CP | 0 hits, range -2.15 to 2.65 | Context only | — |
+| B32 | BT_SLUG_CP | 0 hits, range -14.5 to 16.9 | Context only | — |
+| B33 | BT_SLUG_CP | 4 hits, range 0 to 1 | Context only | 2370 |
+| B34 | BT_SLUG_CP | 0 hits, range 31.3 to 67.1 | Context only | — |
+| B35 | BT_SLUG_CP | 0 hits, range 2.35 to 4.91 | Context only | — |
+| B36 | BT_SLUG_CP | 2344 hits, range -1.55 to 1.38 | Context only | 189 |
+| B37 | BT_SLUG_CP | 0 hits, range 1.49e-08 to 1.26 | Context only | — |
+| B38 | BT_SLUG_CP | 1440 hits, range -25 to 26.2 | Context only | 172 |
+| B01 | BT_SLUG_Q | 693 hits, range 9.28 to 92.6 | Context only | 6 |
+| B02 | BT_SLUG_Q | 185 hits, range 30.5 to 68.6 | Context only | 24 |
+| B03 | BT_SLUG_Q | 1160 hits, range -24.8 to 27.2 | Context only | 39 |
+| B04 | BT_SLUG_Q | 571 hits, range -0.713 to 0.796 | Context only | 72 |
+| B05 | BT_SLUG_Q | 1236 hits, range -1.7 to 2.01 | Context only | 47 |
+| B06 | BT_SLUG_Q | 456 hits, range -1.48 to 1.69 | Context only | 72 |
+| B07 | BT_SLUG_Q | 16 hits, range -2.62 to 3.8 | Context only | 252 |
+| B08 | BT_SLUG_Q | 3 hits, range 1 to 1.2e+03 | Context only | 2431 |
+| B09 | BT_SLUG_Q | 587 hits, range 0 to 1 | Context only | 41 |
+| B10 | BT_SLUG_Q | 0 hits, range 0 to 0 | Context only | — |
+| B11 | BT_SLUG_Q | 1 hits, range 0 to 1 | Context only | 2433 |
+| B12 | BT_SLUG_Q | 63 hits, range -2.64 to 2.27 | Context only | 422 |
+| B13 | BT_SLUG_Q | 923 hits, range -1.2 to 1.32 | Context only | 48 |
+| B14 | BT_SLUG_Q | 2697 hits, range 1 to 21 | Context only | 48 |
+| B15 | BT_SLUG_Q | 603 hits, range 0 to 1.43 | Context only | 44 |
+| B16 | BT_SLUG_Q | 1168 hits, range 0.333 to 3.5 | Context only | 383 |
+| B17 | BT_SLUG_Q | 807 hits, range -1.06 to 0.87 | Context only | 41 |
+| B19 | BT_SLUG_Q | 717 hits, range 0 to 100 | Context only | 15 |
+| B20 | BT_SLUG_Q | 17 hits, range 2.75e-05 to 0.87 | Context only | 1087 |
+| B21 | BT_SLUG_Q | 4 hits, range 0 to 5.74 | Context only | 1096 |
+| B22 | BT_SLUG_Q | 15 hits, range 0 to 5.83 | Context only | 155 |
+| B23 | BT_SLUG_Q | 1663 hits, range -4.21 to 3.45 | Context only | 41 |
+| B24 | BT_SLUG_Q | 972 hits, range -66 to 62 | Context only | 17 |
+| B25 | BT_SLUG_Q | 78 hits, range -1.52 to 1.44 | Context only | 27 |
+| B26 | BT_SLUG_Q | 141 hits, range 0 to 1 | Context only | 111 |
+| B27 | BT_SLUG_Q | 0 hits, range 0.646 to 1.49 | Context only | — |
+| B28 | BT_SLUG_Q | 2074 hits, range -28.5 to 29.7 | Context only | 24 |
+| B29 | BT_SLUG_Q | 41 hits, range 0 to 1 | Context only | 1555 |
+| B30 | BT_SLUG_Q | 20 hits, range 0 to 3.08 | Context only | 1775 |
+| B31 | BT_SLUG_Q | 5 hits, range -3.11 to 3.19 | Context only | 1333 |
+| B32 | BT_SLUG_Q | 0 hits, range -19.4 to 20.6 | Context only | — |
+| B33 | BT_SLUG_Q | 13 hits, range 0 to 1 | Context only | 1087 |
+| B34 | BT_SLUG_Q | 4 hits, range 27.7 to 71 | Context only | 1098 |
+| B35 | BT_SLUG_Q | 4 hits, range 2.07 to 5.17 | Context only | 1098 |
+| B36 | BT_SLUG_Q | 2537 hits, range -3.26 to 2.53 | Context only | 171 |
+| B37 | BT_SLUG_Q | 0 hits, range 2.88e-10 to 1.59 | Context only | — |
+| B38 | BT_SLUG_Q | 1632 hits, range -90.9 to 89.1 | Context only | 225 |
+| B01 | BT_SLUG_TP | 4 hits, range 20.7 to 75.5 | Context only | 9 |
+| B02 | BT_SLUG_TP | 1 hits, range 37.1 to 55.5 | Context only | 10 |
+| B03 | BT_SLUG_TP | 6 hits, range -12.7 to 15.7 | Context only | 10 |
+| B04 | BT_SLUG_TP | 0 hits, range -0.284 to 0.338 | Context only | — |
+| B05 | BT_SLUG_TP | 14 hits, range -1.68 to 1.28 | Context only | 8 |
+| B06 | BT_SLUG_TP | 2 hits, range -0.644 to 0.573 | Context only | 10 |
+| B07 | BT_SLUG_TP | 1 hits, range -3.17 to 1.49 | Context only | 0 |
+| B08 | BT_SLUG_TP | 0 hits, range 1.02 to 3.95 | Context only | — |
+| B09 | BT_SLUG_TP | 7 hits, range 0 to 1 | Context only | 2 |
+| B10 | BT_SLUG_TP | 0 hits, range 0 to 0 | Context only | — |
+| B11 | BT_SLUG_TP | 0 hits, range 0 to 0 | Context only | — |
+| B12 | BT_SLUG_TP | 0 hits, range -1.21 to 1.72 | Context only | — |
+| B13 | BT_SLUG_TP | 12 hits, range -0.43 to 1.01 | Context only | 5 |
+| B14 | BT_SLUG_TP | 36 hits, range 2 to 8 | Context only | 0 |
+| B15 | BT_SLUG_TP | 4 hits, range 0 to 0.43 | Context only | 10 |
+| B16 | BT_SLUG_TP | 7 hits, range 0.333 to 1.17 | Context only | 41 |
+| B17 | BT_SLUG_TP | 7 hits, range -0.373 to 0.387 | Context only | 0 |
+| B19 | BT_SLUG_TP | 5 hits, range 0 to 100 | Context only | 0 |
+| B20 | BT_SLUG_TP | 0 hits, range 0.00204 to 0.347 | Context only | — |
+| B21 | BT_SLUG_TP | 0 hits, range 0 to 4.73 | Context only | — |
+| B22 | BT_SLUG_TP | 0 hits, range 0 to 2.49 | Context only | — |
+| B23 | BT_SLUG_TP | 14 hits, range -2.24 to 1.98 | Context only | 0 |
+| B24 | BT_SLUG_TP | 2 hits, range -38 to 50 | Context only | 0 |
+| B25 | BT_SLUG_TP | 1 hits, range -1.2 to 0.795 | Context only | 10 |
+| B26 | BT_SLUG_TP | 3 hits, range 0 to 1 | Context only | 9 |
+| B27 | BT_SLUG_TP | 0 hits, range 0.794 to 1.22 | Context only | — |
+| B28 | BT_SLUG_TP | 24 hits, range -18.4 to 17.5 | Context only | 4 |
+| B29 | BT_SLUG_TP | 0 hits, range 0 to 0 | Context only | — |
+| B30 | BT_SLUG_TP | 0 hits, range 0.01 to 0.596 | Context only | — |
+| B31 | BT_SLUG_TP | 0 hits, range -2.36 to 0.0626 | Context only | — |
+| B32 | BT_SLUG_TP | 0 hits, range -9.22 to 6.61 | Context only | — |
+| B33 | BT_SLUG_TP | 0 hits, range 0 to 0 | Context only | — |
+| B34 | BT_SLUG_TP | 0 hits, range 34.3 to 56.8 | Context only | — |
+| B35 | BT_SLUG_TP | 0 hits, range 3.09 to 4.69 | Context only | — |
+| B36 | BT_SLUG_TP | 0 hits, range -0.475 to -0.235 | Context only | — |
+| B37 | BT_SLUG_TP | 0 hits, range 0.0485 to 0.197 | Context only | — |
+| B38 | BT_SLUG_TP | 38 hits, range -22.1 to 3.24 | Context only | 0 |

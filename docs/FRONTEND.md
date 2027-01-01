@@ -6,6 +6,7 @@ Plain JavaScript and ECharts. No build step: change a file, refresh the browser.
 |---|---|
 | `static/workbench.html` | The empty boxes the scripts fill |
 | `static/workbench.js` | Sign-in, the code editor, the chart, replay, saved work |
+| `static/page-finance.js` | The Operations and Finance switch, and what Finance hides |
 | `static/page-streams.js` | Streams list, ƒ dropdown, formulas on streams, signal words |
 | `static/page-builder.js` | The builder panel and the Mine library |
 | `static/page-lang.js` | Turns steps into code and code into steps. Runs nothing |

@@ -5,6 +5,7 @@ store/
 results/
 userdata/
 answer_key/
+market_data/
 wallet/
 *.pem
 *.p12
