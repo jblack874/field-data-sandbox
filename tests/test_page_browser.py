@@ -450,6 +450,7 @@ def test_streams_list_does_not_scroll_sideways_on_a_touch_laptop(sites, visit):
 
 def test_a_layout_saved_before_lanes_gets_them(sites, visit):
     page = visit(sites["today"])
+    page.wait_for_function("((JSON.parse(localStorage.getItem('fds-workbench')) || {}).layout || { axes: [] }).axes.length === 3")  # the page saves a moment after drawing
     page.evaluate("""() => { const k = 'fds-workbench', s = JSON.parse(localStorage.getItem(k)); for (const a of s.layout.axes) delete a.lane; localStorage.setItem(k + '-old', JSON.stringify(s)); }""")
     page.add_init_script("const o = localStorage.getItem('fds-workbench-old'); if (o) { localStorage.setItem('fds-workbench', o); localStorage.removeItem('fds-workbench-old'); }")
     page.reload()
