@@ -14,7 +14,7 @@ All data is synthetic. This project is not affiliated with or connected to zdSCA
 | Data streams | 508 |
 | Functions in the calculation language | 77 |
 | Ready-made formulas in the Default library | 200 |
-| Automatic checks | 762 |
+| Automatic checks | 764 |
 
 **Jump to:** [Run it](#run-it-windows) · [Default and Beta libraries](#two-formula-libraries) · [What's next](#whats-next) · [Workbench guide](docs/WORKBENCH.md) · [Status](#status)
 
