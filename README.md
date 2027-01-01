@@ -11,12 +11,27 @@ All data is synthetic. This project is not affiliated with or connected to zdSCA
 | | |
 |---|---:|
 | Devices: 25 sales meters, 25 rodlift controllers, 3 compressors | 53 |
-| Data streams | 508 |
-| Functions in the calculation language | 77 |
-| Ready-made formulas in the Default library | 200 |
+| Data streams, plus 14 test streams with known shapes | 508 |
+| Functions in the calculation language | 95 |
+| Ready-made formulas: Default 200, Beta 32 | 232 |
 | Automatic checks | 764 |
 
-**Jump to:** [Run it](#run-it-windows) · [Default and Beta libraries](#two-formula-libraries) · [What's next](#whats-next) · [Workbench guide](docs/WORKBENCH.md) · [Status](#status)
+**Jump to:** [Where it stands](#where-it-stands-1-january-2027) · [Run it](#run-it-windows) · [Default and Beta libraries](#two-formula-libraries) · [What's next](#whats-next) · [Workbench guide](docs/WORKBENCH.md) · [Status](#status) · [Back up and restore](#back-up-and-restore)
+
+## Where it stands (1 January 2027)
+
+Last tested version: commit `6802b6e`. It passed 764 tests on Python 3.14 and 24 tests in a real browser, and it runs on a Windows 11 ARM laptop.
+
+| Works | Not done yet |
+|---|---|
+| Any of 508 streams on one chart, with a formula put on it from a menu | The page does not show the live worker's readings. **Play as live** replays the history file |
+| Building, saving and editing your own formulas | The live worker does not run the Attention Alarm yet. It has two simple fixed-limit rules |
+| A tooltip on every formula, with its code in four forms | A full nine-hour night on Windows |
+| History in SQLite, and a synthetic live feed every 2 to 30 seconds | Texts, hosting and real data |
+
+**Known weak spot.** The Attention Alarm misses faults on streams that swing with the time of day, such as coolant temperature. Comparing each reading with the same hour on earlier days is the next thing to try.
+
+**Next, in order:** show the live readings on the page, run the Attention Alarm in the live worker, fix the daily swing, then the nine-hour run.
 
 ## Two formula libraries
 
@@ -54,7 +69,7 @@ Each one opens in the same tooltip as the Default formulas and draws on a synthe
 |---|---|
 | Page: stream switches, a formula dropdown on each stream, a formula builder in a side panel | Works |
 | Beta library with code cards, test streams with known shapes, tables and queries | Works on synthetic data |
-| Live synthetic data every 2 to 30 seconds | Works locally. A full night on Windows has not been run yet |
+| Live synthetic data every 2 to 30 seconds | The server makes it. The page does not show it yet |
 | Alarms that send a text | Planned |
 | Public hosting | Planned |
 | Paid data connections | Planned |
@@ -67,7 +82,8 @@ There is no public site yet. It runs on your own computer.
 1. Install Python 3.11 or later.
 2. Copy this folder to a local drive, outside any synced folder.
 3. Double-click `run.bat`, then open http://127.0.0.1:8000. User `demo`, password `demo`, company `000`.
-4. For the Beta library with its history, live feed and test streams, run `.venv\Scripts\python.exe -X utf8 start_beta.py` instead and open the address it prints.
+4. For the Beta library with its history, live feed and test streams, run `.venv\Scripts\python.exe -X utf8 start_beta.py` instead and open the address it prints. Add `--port 8002` if 8001 is taken.
+5. To check everything, leave it running and run `.venv\Scripts\python.exe smoke_test.py` in a second window, with the same `--port`.
 
 The first run writes 7 days of clean sample data. API docs are at `/docs`.
 
@@ -87,7 +103,7 @@ Write a calculation in the browser, see it drawn with the measurements it uses, 
 | Dashboard | Works. Alerts appear once a detector run is in `results/` |
 | Workbench | Works: calculations, 200 formulas, states on the chart, alarms, replay, compare, revisions |
 | Beta momentum library | Works on synthetic data. Accuracy not claimed |
-| Live synthetic feed and overnight run | Works in short runs. Nine hours on Windows not run yet |
+| Live synthetic feed and overnight run | Works in short runs on the server. Not shown on the page, and nine hours on Windows not run yet |
 | Texts, hosting, TimescaleDB, Redis, Redpanda | Planned or untested drafts |
 | Synthetic data | Works |
 | Baseline detector and engine adapter | Works on data the puller has stored |
@@ -121,9 +137,15 @@ Tests: `.venv\Scripts\python -m pytest`
 | `static/index.html` | Trends page |
 | `static/workbench.*`, `calc/` | Workbench page and its calculation engine |
 | `workbench_client.py` | Reads saved calculations into pandas |
-| `userdata/` | Your saved calculations and layouts. Back this folder up |
+| `start_beta.py`, `smoke_test.py`, `audit.py` | Start everything, and two ways to check it |
+| `overnight.py` | Long unattended run with a report |
+| `calc/beta*.py`, `calc/code_cards/` | Beta formulas and the code shown in their tooltips |
+| `db/` | SQLite history, 18 named queries, and untested drafts for other databases |
+| `live/` | Synthetic live readings, 15-minute bars, alarms and restarts |
+| `static/page-*.js` | Streams list, formula menu, builder, tooltips and live mode. See [docs/FRONTEND.md](docs/FRONTEND.md) |
+| `userdata/` | `workbench.db` holds your saved formulas, calculations and layouts. The other files are rebuilt when missing |
 | `config/devices.json` | 53 devices and their RTU clock offsets |
-| `config/tags.json` | 30 tags: 22 numeric, 8 status or alarm |
+| `config/tags.json`, `config/testbench.json` | 30 tags: 22 numeric, 8 status or alarm. Then the 14 test streams |
 | `data/` | One CSV per device |
 | `answer_key/` | Fault labels, never served |
 | `client_example.py` | Smallest working API pull |
@@ -134,6 +156,34 @@ Tests: `.venv\Scripts\python -m pytest`
 | `connector/` | Data puller, reports and optional Oracle loader |
 | `tests/`, `connector/tests/`, `detectors/tests/`, `scoring/tests/` | Tests for each part, and one for the whole chain |
 | `STRUCTURE.md` | Folder layout and what never gets committed |
+
+## Back up and restore
+The code is safe on GitHub. Your `data/` and your saved formulas are only on your computer. Stop the server first, then run this in PowerShell:
+
+```powershell
+cd $HOME\field-data-sandbox
+$to = "$HOME\Backups\field-data-sandbox-$(Get-Date -Format yyyy-MM-dd-HHmm)"
+New-Item -ItemType Directory -Force $to | Out-Null
+git bundle create "$to\code.bundle" --all
+Compress-Archive -Path data -DestinationPath "$to\data.zip"
+if (Test-Path userdata\workbench.db) { Copy-Item userdata\workbench.db* $to }
+Get-ChildItem $to
+```
+
+To restore into a new folder, leaving the old one alone, put the backup folder's name on the first line:
+
+```powershell
+$from = "$HOME\Backups\field-data-sandbox-2027-01-01-1500"
+$new = "$HOME\field-data-restored"
+git clone "$from\code.bundle" $new --branch main
+Expand-Archive "$from\data.zip" $new
+New-Item -ItemType Directory -Force "$new\userdata" | Out-Null
+if (Test-Path "$from\workbench.db") { Copy-Item "$from\workbench.db*" "$new\userdata" }
+cd $new
+& "$HOME\field-data-sandbox\.venv\Scripts\python.exe" -X utf8 start_beta.py --port 8003
+```
+
+`beta.db` and `live.db` are left out because they are large and get rebuilt. Copy the backup folder to a USB drive too, since a copy on the same laptop does not survive a dead laptop. Never put `data/`, `userdata/` or `answer_key/` on GitHub.
 
 ## Known guesses
 The API doc does not cover these, so they are marked ASSUMED in `app.py`: error codes, token life, rate limits, row cap, and whether endDate is inclusive (here it is not). Averaging rules, group IDs, device type codes, empty-value handling and the hourly and daily field IDs are also guesses.
