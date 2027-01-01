@@ -5,6 +5,7 @@ import json
 import math
 from pathlib import Path
 from collections import defaultdict
+from live.bars import FIFTEEN
 from live.contract import Reading, Stream
 
 
@@ -14,6 +15,7 @@ def _catalog():
 
 
 STREAMS = _catalog()
+FIELD_STREAMS = frozenset(name for name, s in STREAMS.items() if s.kind == "num" and s.device != "90001")
 EVENT_TAGS = {
     "hard_drop": "BT_HARD_DROP", "v_snap": "BT_V_SNAP", "frozen": "BT_FROZEN",
     "lost": "BT_LOST", "shut_in": "BT_SHUT_IN",
@@ -77,6 +79,37 @@ class Generator:
             active.append(item)
             active.sort()
 
+    def _sample(self, spec, salt, ts, slot, wave):
+        value = spec.sample
+        if spec.kind == "num" or spec.tag == "BT_STATUS":
+            # A bounded, repeatable perturbation for this sample, without a shared RNG.
+            n = (slot * 2654435761 + salt) & 0xffffffff
+            n = ((n ^ (n >> 16)) * 2246822519) & 0xffffffff
+            noise = n / 2147483648 - 1
+            if spec.device == "90001":
+                value = _test(spec.tag, ts, slot, noise, self.events)
+            else:
+                value = value * (1 + .012 * wave + .009 * noise)
+            if isinstance(value, float):
+                value = round(value, 5)
+        return value
+
+    def prior_closes(self, end, count):
+        """Last scheduled sample before each UTC close, on the same clock as readings().
+
+        Field inputs have no injected gaps. Test shapes may have gaps and require
+        the full native samples, so this shortcut never applies to the bench.
+        """
+        for step, specs in self.by_step.items():
+            for spec, salt in specs:
+                if spec.stream not in FIELD_STREAMS:
+                    continue
+                closes = []
+                for boundary in range(end - (count - 1) * FIFTEEN, end + 1, FIFTEEN):
+                    slot = (boundary - 1) // step
+                    closes.append(self._sample(spec, salt, slot * step, slot, math.sin(slot / 160)))
+                yield spec.stream, closes
+
     def readings(self, start: int, end: int, *, streams=None) -> list[Reading]:
         rows = []
         for step, specs in self.by_step.items():
@@ -88,18 +121,7 @@ class Generator:
                 slot = ts // step
                 wave = math.sin(slot / 160)
                 for spec, salt in specs:
-                    value = spec.sample
-                    if spec.kind == "num" or spec.tag == "BT_STATUS":
-                        # A bounded, repeatable perturbation for this sample, without a shared RNG.
-                        n = (slot * 2654435761 + salt) & 0xffffffff
-                        n = ((n ^ (n >> 16)) * 2246822519) & 0xffffffff
-                        noise = n / 2147483648 - 1
-                        if spec.device == "90001":
-                            value = _test(spec.tag, ts, slot, noise, self.events)
-                        else:
-                            value = value * (1 + .012 * wave + .009 * noise)
-                        if isinstance(value, float):
-                            value = round(value, 5)
+                    value = self._sample(spec, salt, ts, slot, wave)
                     rows.append(Reading(spec.stream, ts, value))
         rows.sort(key=lambda r: (r.ts, r.stream))
         return rows

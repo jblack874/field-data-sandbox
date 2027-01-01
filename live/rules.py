@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass
 import json
 from pathlib import Path
 
-from live.calculated import CALCULATED, Calculated
+from live.calculated import Calculated
 from live.contract import Reading, StateEvent
 from live.generator import STREAMS
 
@@ -100,9 +100,10 @@ class Rules:
         self.signals = {k: Signal() for k, s in STREAMS.items() if s.kind == "num"}
         self.calculated = Calculated()
         self.rules = {}
+        # Fixed limits exercise the alarm plumbing on the test bench only.
         for spec in CONFIG["rules"]:
-            for name, stream in (STREAMS | CALCULATED).items():
-                if stream.tag in spec["tags"]:
+            for name, stream in STREAMS.items():
+                if stream.device == "90001" and stream.tag in spec["tags"]:
                     self.rules[name] = Rule(dict(spec, name=spec["name"] + "/" + name),
                                             stream.device, stream.interval_s * 1000)
         self.lost = {}
@@ -148,11 +149,6 @@ class Rules:
                 events.append(StateEvent("signal/" + self.lost[device], device, now, "exit", "LIVE",
                                          "NO_SIGNAL", None, "The device is no longer missing readings."))
         self.lost = {d: self.lost.get(d, name) for d, name in silent.items()}
-        for r in derived:
-            base = r.stream.split(".")[0]
-            pair = [self.signals[base + "." + k].status for k in ("F7", "F8")]
-            status = next((w for w in ("NO_SIGNAL", "FROZEN", "BRIEF_GAP") if w in pair), "LIVE")
-            events.extend(self.rules[r.stream].step(now, r.value, status))
         return derived, events
 
     def close_attention(self, bar, alarm):
@@ -189,5 +185,6 @@ class Rules:
         self.calculated.load(saved["calculated"])
         self.expected, self.lost = saved["expected"], saved["lost"].copy()
         self.signals = {k: Signal(**v) for k, v in saved["signals"].items()}
-        for k, state in saved["timers"].items():
-            self.rules[k].timer = Timer(**state)
+        # Older checkpoints include the retired DP_AVG timers.
+        for name, rule in self.rules.items():
+            rule.timer = Timer(**saved["timers"].get(name, {}))

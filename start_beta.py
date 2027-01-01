@@ -150,8 +150,7 @@ def main():
         except (ValueError,sqlite3.DatabaseError) as exc:
             raise RuntimeError("The existing live database could not start. Keep a backup of live.db and its companion files and review the reported version.") from exc
         with worker:
-            if worker.until_ms==worker.start_ms:
-                worker.prewarm()
+            worker.prewarm()
             first=True
             while worker.until_ms<int(time.time())*1000:
                 if first and time.time()*1000-worker.until_ms>60000:
