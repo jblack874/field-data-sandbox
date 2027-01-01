@@ -14,7 +14,7 @@ All field data is synthetic. The Finance streams use real prices that you save o
 | Data streams, plus 17 test streams with known shapes | 508 |
 | Functions in the calculation language | 99 |
 | Ready-made formulas: Default 200, Beta 37 | 237 |
-| Automatic checks | 801 |
+| Automatic checks | 828 |
 
 **Jump to:** [Where it stands](#where-it-stands-1-january-2027) · [Run it](#run-it-windows) · [Default and Beta libraries](#two-formula-libraries) · [What's next](#whats-next) · [Workbench guide](docs/WORKBENCH.md) · [Status](#status) · [Back up and restore](#back-up-and-restore)
 
