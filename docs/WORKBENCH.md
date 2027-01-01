@@ -29,7 +29,7 @@ Turn on **Learn** at the top right for short labels on the chart itself. Everyth
 | Purple, "check the sensor" | Frozen: readings arrive but have not changed for 3 hours while the equipment runs |
 | A single dot | One reading with a gap on both sides |
 
-A compressor trip is not counted as expected. The sample and 90-day data have no gaps, so you will only see these once the Beta test bench streams arrive.
+A compressor trip is not counted as expected. The 7-day sample has no gaps. The 90-day data has some: with the default seed, open well 5 for a frozen Tubing Pressure and well 18 for a lost signal, and press **All**.
 
 ## Tutorial 2: your first pressure differential and state alarm, in code
 
