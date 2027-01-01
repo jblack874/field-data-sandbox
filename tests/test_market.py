@@ -11,6 +11,7 @@ from calc.data import WellData
 from calc.engine import evaluate, plain
 from calc.market import MarketData
 from calc.templates import catalog
+from test_streams import field_files
 
 NOW = pd.Timestamp("2026-12-31 23:00", tz="UTC")
 
@@ -232,8 +233,11 @@ def test_a_saved_result_is_a_finance_stream_that_formulas_run_on(api, folder):
         assert rsi["ok"] and any(v is not None for v in rsi["outputs"][0]["values"])
 
 
-def test_each_side_keeps_its_own_calculated_streams(api, folder):
+def test_each_side_keeps_its_own_calculated_streams(api, folder, tmp_path, monkeypatch):
     save(folder)
+    field_files(tmp_path / "data")
+    monkeypatch.setattr(server, "DATA", tmp_path / "data")
+    server.load.cache_clear()
     post = lambda **body: api.post("/sandbox/streams", json=body)
     assert post(name="FIN", source='output("v", NVDA)', market="daily").status_code == 201
     assert post(name="OPS", source='output("v", TP)', well=3).status_code == 201

@@ -3,11 +3,23 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app
+from test_workbench import rough_field
+
+
+def field_files(folder, n=1000):
+    """Made-up readings for wells 3 and 5, so these tests run on a fresh copy with no data folder."""
+    frames = rough_field(n).frames
+    folder.mkdir()
+    for d in (10003, 20003, 10005, 20005, 30001):
+        frames[d].to_csv(folder / f"{d}.csv", index_label="dateTime", date_format="%Y-%m-%d %H:%M:%S")
 
 
 @pytest.fixture
 def api(tmp_path, monkeypatch):
-    monkeypatch.setattr(app, "USERDATA", tmp_path)
+    field_files(tmp_path / "data")
+    monkeypatch.setattr(app, "DATA", tmp_path / "data")
+    monkeypatch.setattr(app, "USERDATA", tmp_path / "userdata")
+    app.load.cache_clear()
     web = TestClient(app.app)
     token = web.post("/zdapi/auth/login", params={"username": app.USER, "password": app.PASS, "companyId": app.COMPANY}).json()["token"]
     web.headers["Authorization"], web.params = f"Bearer {token}", {"companyId": app.COMPANY}
@@ -15,7 +27,8 @@ def api(tmp_path, monkeypatch):
     def save(name, source, **more):
         return web.post("/sandbox/streams", json={"name": name, "source": source, "well": 3, **more})
     web.save = save
-    return web
+    yield web
+    app.load.cache_clear()
 
 
 DISTANCE = 'X = TP\nD = distance(X, "7d")\noutput("Distance", D)'

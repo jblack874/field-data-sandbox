@@ -78,7 +78,7 @@ output("Leftover", leftover(TP, CP, given=Q))
 output("Pseudo-RSI", pseudo_rsi(TP_LEFTOVER, 14))
 ```
 
-Only the code is stored, so a stream follows the well on screen, and changing one changes everything built on it. A stream cannot use its own result, and one that others depend on cannot be deleted. The server side works. The button and the group in the streams list come next.
+Only the code is stored, so a stream follows the well on screen, and changing one changes everything built on it. A stream cannot use its own result, and one that others depend on cannot be deleted. It works on field streams and on stock prices, and each side keeps its own. The server side works. The button and the group in the streams list come next.
 
 ## What's next
 
