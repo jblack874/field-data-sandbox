@@ -20,6 +20,7 @@ import numpy as np
 
 from calc.data import DERIVED, Field, WellData
 from calc.functions import REGISTRY, REQUIRED, Fn, difference_unit, longest
+import calc.beta  # noqa: F401  adds the beta functions to the registry
 from calc.values import STEP, CalcError, Span, Val, show
 
 LIMITS = {"characters": 20_000, "nodes": 4_000, "depth": 60, "steps": 6_000, "seconds": 20, "outputs": 60, "chained": 12}

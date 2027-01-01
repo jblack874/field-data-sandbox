@@ -14,7 +14,7 @@ All data is synthetic. This project is not affiliated with or connected to zdSCA
 | Data streams | 508 |
 | Functions in the calculation language | 77 |
 | Ready-made formulas in the Default library | 200 |
-| Automatic checks | 335 |
+| Automatic checks | 764 |
 
 **Jump to:** [Run it](#run-it-windows) · [Default and Beta libraries](#two-formula-libraries) · [What's next](#whats-next) · [Workbench guide](docs/WORKBENCH.md) · [Status](#status)
 
@@ -23,7 +23,7 @@ All data is synthetic. This project is not affiliated with or connected to zdSCA
 | | Default | Beta |
 |---|---|---|
 | What it holds | 200 engineering formulas: pressure, flow, compression, rod lift, statistics, data quality | Momentum formulas: how hard a stream is moving, and how unusual that is for that one asset |
-| State | **Works.** Open it in the Workbench, under Formula library | **In progress.** Not in this repo yet |
+| State | **Works.** Press **ƒ** on any stream in the Workbench | **Works on synthetic data.** Same **ƒ** menu, **Beta** tab. 32 formulas, B18 is held open |
 | Rule | Changes only after review | Formulas get tested here first, and move to Default one at a time |
 
 ### First Beta formulas
@@ -39,9 +39,12 @@ All data is synthetic. This project is not affiliated with or connected to zdSCA
 | B08 | Band Rarity | How rare this is for this asset: 500 means one reading in 500 |
 | B09 | Fade Check | The delta still reads down while the speed has turned up |
 | B10 | Frozen Signal | Readings keep arriving but the value never changes |
-| B11 | Needs Attention | Rare for this asset, lasting 30 minutes, with a live sensor |
+| B11 | Needs Attention | The older rule: rare for this asset, lasting 30 minutes, with a live sensor |
+| B31 | Distance | How far a stream sits from its own 7-day normal |
+| B32 | Rolling Delta 14/96 | The rolling delta at its best tested setting, kept to compare |
+| B33 | Attention Alarm | The rule in use: Distance or Slow RSI well past the usual range for this asset, with a live sensor |
 
-Each one will open in the same tooltip as the Default formulas and draw on a synthetic stream straight away. The tooltip will show what high and low mean, when it misleads, and a code card with the formula, standalone Python, the endpoint call and the SQL.
+Each one opens in the same tooltip as the Default formulas and draws on a synthetic stream straight away. The tooltip shows what high and low mean, when it misleads, and a code card with the formula, standalone Python, the endpoint call and the SQL. B12 to B33 are listed in the menu. Formulas that rank against 30 days of history stay blank on the 7-day sample.
 
 **They say "unusual", not "wrong".** They have been tested on synthetic data and on daily stock prices. They have not been tested on real field data, and no detection accuracy is claimed.
 
@@ -49,9 +52,10 @@ Each one will open in the same tooltip as the Default formulas and draw on a syn
 
 | Step | State |
 |---|---|
-| Beta library with code cards, test streams with known shapes, tables and queries | Building |
-| Page: stream switches, a formula dropdown on each stream, a formula builder in a side panel | Next |
-| Live data every 2 to 30 seconds, and alarms that send a text | Planned |
+| Page: stream switches, a formula dropdown on each stream, a formula builder in a side panel | Works |
+| Beta library with code cards, test streams with known shapes, tables and queries | Works on synthetic data |
+| Live synthetic data every 2 to 30 seconds | Works locally. A full night on Windows has not been run yet |
+| Alarms that send a text | Planned |
 | Public hosting | Planned |
 | Paid data connections | Planned |
 
@@ -63,6 +67,7 @@ There is no public site yet. It runs on your own computer.
 1. Install Python 3.11 or later.
 2. Copy this folder to a local drive, outside any synced folder.
 3. Double-click `run.bat`, then open http://127.0.0.1:8000. User `demo`, password `demo`, company `000`.
+4. For the Beta library with its history, live feed and test streams, run `.venv\Scripts\python.exe -X utf8 start_beta.py` instead and open the address it prints.
 
 The first run writes 7 days of clean sample data. API docs are at `/docs`.
 
@@ -81,8 +86,9 @@ Write a calculation in the browser, see it drawn with the measurements it uses, 
 | API server | Works: the three zdSCADA calls, alert routes, trouble mode |
 | Dashboard | Works. Alerts appear once a detector run is in `results/` |
 | Workbench | Works: calculations, 200 formulas, states on the chart, alarms, replay, compare, revisions |
-| Beta momentum library | In progress, not in this repo yet |
-| Live data, texts, hosting | Planned |
+| Beta momentum library | Works on synthetic data. Accuracy not claimed |
+| Live synthetic feed and overnight run | Works in short runs. Nine hours on Windows not run yet |
+| Texts, hosting, TimescaleDB, Redis, Redpanda | Planned or untested drafts |
 | Synthetic data | Works |
 | Baseline detector and engine adapter | Works on data the puller has stored |
 | Data puller | Works |

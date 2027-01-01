@@ -60,7 +60,7 @@
     for (let i = 0; i < S.ref.tags.length; i += 30) {
       const tags = S.ref.tags.slice(i, i + 30), lines = tags.flatMap((t) => {
         const n = t.names[0], down = planned[t.type] ? `coalesce(${planned[t.type]}, False)` : "False", slow = n === "VY"; // yesterday's volume only changes once a day
-        if (direct) return [`S_${n} = signal_status(${n}, ${planned[t.type] || `is_missing(${n}) AND is_valid(${n})`}${slow ? ', frozen="30h"' : ""})`, `output("${n}", S_${n})`];
+        if (direct) return [`S_${n} = signal_status(${n}, ${t.type === "TST" ? (n === "BT_SHUT_IN" ? 'BT_STATUS == "SHUT IN"' : "False") : down}${slow ? ', frozen="30h"' : ""}${running[t.type] ? `, running=${running[t.type]}` : ""})`, `output("${n}", S_${n})`];
         const frozen = t.kind === "num" ? `coalesce(consecutive_count(delta(${n}, "15m") == 0) >= ${slow ? 120 : 12}${running[t.type] ? ` AND ${running[t.type]}` : ""}, False)` : "False";
         return [`S_${n} = state(name="${n}", rules=[("EXPECTED_DOWN", ${down}), ("NO_SIGNAL", is_stale(${n}, "45m")), ("BRIEF_GAP", is_missing(${n})), ("FROZEN", ${frozen}), ("LIVE", True)])`, `output("${n}", S_${n}, type="state")`];
       });

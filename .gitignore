@@ -11,3 +11,6 @@ wallet/
 *.sso
 __pycache__/
 .pytest_cache/
+
+# Generated synthetic overnight runs and audit databases
+overnight/

@@ -1,0 +1,95 @@
+-- DRAFT for a new Oracle schema. Separate BETA tables leave connector SCADA tables alone.
+-- All times are UTC milliseconds. Result columns allow NULL while a calculation warms up.
+CREATE TABLE BETA_DEVICE (
+    device_id NUMBER(10) NOT NULL, device_type VARCHAR2(32) NOT NULL, name VARCHAR2(256) NOT NULL,
+    well NUMBER(10), compressor_id NUMBER(10),
+    CONSTRAINT PK_BETA_DEVICE PRIMARY KEY (device_id)
+);
+CREATE TABLE BETA_TAG (
+    tag_id NUMBER(12) NOT NULL, device_id NUMBER(10) NOT NULL,
+    field_id VARCHAR2(80) NOT NULL, short_name VARCHAR2(80) NOT NULL,
+    title VARCHAR2(256) NOT NULL, unit VARCHAR2(64), kind VARCHAR2(8) NOT NULL,
+    source VARCHAR2(16) DEFAULT 'field' NOT NULL, interval_s NUMBER(10) DEFAULT 900 NOT NULL,
+    CONSTRAINT PK_BETA_TAG PRIMARY KEY (tag_id),
+    CONSTRAINT FK_BETA_TAG_DEVICE FOREIGN KEY (device_id) REFERENCES BETA_DEVICE (device_id),
+    CONSTRAINT UQ_BETA_FIELD UNIQUE (device_id,field_id),
+    CONSTRAINT CK_BETA_KIND CHECK (kind IN ('num','bool','cat')),
+    CONSTRAINT CK_BETA_SOURCE CHECK (source IN ('field','beta_test'))
+);
+CREATE TABLE BETA_RAW_READING (
+    tag_id NUMBER(12) NOT NULL, event_ts NUMBER(19) NOT NULL, arrival_ts NUMBER(19) NOT NULL,
+    value_num BINARY_DOUBLE, value_text VARCHAR2(1024), quality VARCHAR2(32) DEFAULT 'GOOD' NOT NULL,
+    CONSTRAINT PK_BETA_RAW PRIMARY KEY (tag_id,event_ts),
+    CONSTRAINT FK_BETA_RAW FOREIGN KEY (tag_id) REFERENCES BETA_TAG (tag_id)
+);
+CREATE TABLE BETA_EVENT_BAR (
+    tag_id NUMBER(12) NOT NULL, bar_type VARCHAR2(32) NOT NULL, close_ts NUMBER(19) NOT NULL,
+    bar_id VARCHAR2(160) NOT NULL, open_ts NUMBER(19) NOT NULL,
+    open BINARY_DOUBLE, high BINARY_DOUBLE, low BINARY_DOUBLE, close BINARY_DOUBLE, mean BINARY_DOUBLE,
+    reading_count NUMBER(10) DEFAULT 0 NOT NULL, missing_count NUMBER(10) DEFAULT 0 NOT NULL,
+    quantity BINARY_DOUBLE, complete NUMBER(1) DEFAULT 1 NOT NULL,
+    CONSTRAINT PK_BETA_BAR PRIMARY KEY (tag_id,bar_type,close_ts),
+    CONSTRAINT UQ_BETA_BAR UNIQUE (bar_id),
+    CONSTRAINT FK_BETA_BAR FOREIGN KEY (tag_id) REFERENCES BETA_TAG (tag_id)
+);
+CREATE TABLE BETA_MODEL_PARAMS (
+    model_ver VARCHAR2(64) NOT NULL, asset_class VARCHAR2(32) NOT NULL, params CLOB NOT NULL,
+    active NUMBER(1) DEFAULT 1 NOT NULL, created_ts NUMBER(19) NOT NULL,
+    CONSTRAINT PK_BETA_PARAMS PRIMARY KEY (model_ver,asset_class)
+);
+CREATE TABLE BETA_SIGNAL_STATE (
+    tag_id NUMBER(12) NOT NULL, bar_type VARCHAR2(32) NOT NULL, model_ver VARCHAR2(64) NOT NULL,
+    close_ts NUMBER(19) NOT NULL, bar_id VARCHAR2(160),
+    rsi_fast BINARY_DOUBLE, rsi_slow BINARY_DOUBLE, rolling_delta BINARY_DOUBLE,
+    resistance_band BINARY_DOUBLE, kalman_speed BINARY_DOUBLE, move_size BINARY_DOUBLE,
+    band_rarity BINARY_DOUBLE, band_speed BINARY_DOUBLE,
+    fade_check NUMBER(1), is_frozen NUMBER(1), needs_attention NUMBER(1),
+    signal_status VARCHAR2(16) DEFAULT 'LIVE' NOT NULL, warm NUMBER(1) DEFAULT 0 NOT NULL,
+    CONSTRAINT PK_BETA_STATE PRIMARY KEY (tag_id,bar_type,model_ver,close_ts),
+    CONSTRAINT FK_BETA_STATE FOREIGN KEY (tag_id) REFERENCES BETA_TAG (tag_id),
+    CONSTRAINT CK_BETA_SIGNAL CHECK (signal_status IN ('LIVE','BRIEF_GAP','NO_SIGNAL','EXPECTED_DOWN','FROZEN'))
+);
+CREATE TABLE BETA_EXTRA (
+    tag_id NUMBER(12) NOT NULL, bar_type VARCHAR2(32) NOT NULL, model_ver VARCHAR2(64) NOT NULL,
+    close_ts NUMBER(19) NOT NULL, formula_id VARCHAR2(20) NOT NULL, value BINARY_DOUBLE,
+    CONSTRAINT PK_BETA_EXTRA PRIMARY KEY (tag_id,bar_type,model_ver,close_ts,formula_id),
+    CONSTRAINT FK_BETA_EXTRA FOREIGN KEY (tag_id) REFERENCES BETA_TAG (tag_id)
+);
+CREATE TABLE BETA_CHECKPOINT (
+    tag_id NUMBER(12) NOT NULL, bar_type VARCHAR2(32) NOT NULL, model_ver VARCHAR2(64) NOT NULL,
+    last_close_ts NUMBER(19) NOT NULL, state_json CLOB NOT NULL, saved_ts NUMBER(19) NOT NULL,
+    CONSTRAINT PK_BETA_CHECKPOINT PRIMARY KEY (tag_id,bar_type,model_ver),
+    CONSTRAINT FK_BETA_CHECKPOINT FOREIGN KEY (tag_id) REFERENCES BETA_TAG (tag_id)
+);
+CREATE TABLE BETA_ALARM_EVENT (
+    event_id VARCHAR2(160) NOT NULL, tag_id NUMBER(12) NOT NULL, rule_name VARCHAR2(160) NOT NULL,
+    state VARCHAR2(64) NOT NULL, opened_ts NUMBER(19) NOT NULL, closed_ts NUMBER(19),
+    acknowledged_ts NUMBER(19), reason VARCHAR2(2000) NOT NULL,
+    CONSTRAINT PK_BETA_ALARM PRIMARY KEY (event_id),
+    CONSTRAINT FK_BETA_ALARM FOREIGN KEY (tag_id) REFERENCES BETA_TAG (tag_id)
+);
+CREATE TABLE BETA_TABLE_STATS (
+    name VARCHAR2(128) NOT NULL, row_count NUMBER(19) NOT NULL, newest_ts NUMBER(19), bytes NUMBER(19),
+    CONSTRAINT PK_BETA_STATS PRIMARY KEY (name)
+);
+CREATE INDEX IX_BETA_RAW_TIME ON BETA_RAW_READING(event_ts);
+CREATE INDEX IX_BETA_RARE ON BETA_SIGNAL_STATE(model_ver,close_ts,band_rarity);
+CREATE INDEX IX_BETA_ALARM_OPEN ON BETA_ALARM_EVENT(closed_ts,opened_ts);
+
+-- The shared question catalog reads these short names.
+CREATE VIEW device AS SELECT * FROM BETA_DEVICE;
+CREATE VIEW tag AS SELECT * FROM BETA_TAG;
+CREATE VIEW raw_reading AS SELECT * FROM BETA_RAW_READING;
+CREATE VIEW event_bar AS SELECT * FROM BETA_EVENT_BAR;
+CREATE VIEW model_params AS SELECT * FROM BETA_MODEL_PARAMS;
+CREATE VIEW signal_state AS SELECT * FROM BETA_SIGNAL_STATE;
+CREATE VIEW checkpoint AS SELECT * FROM BETA_CHECKPOINT;
+CREATE VIEW alarm_event AS SELECT * FROM BETA_ALARM_EVENT;
+CREATE VIEW table_stats AS SELECT * FROM BETA_TABLE_STATS;
+CREATE VIEW well_tag AS
+SELECT DISTINCT w.well, t.*, d.name AS device_name
+FROM device w
+JOIN device d ON d.well = w.well OR d.device_type = 'TST'
+    OR d.device_id = CASE WHEN w.well <= 8 THEN 30001 WHEN w.well <= 17 THEN 30002 ELSE 30003 END
+JOIN tag t ON t.device_id = d.device_id
+WHERE w.well IS NOT NULL AND w.device_type IN ('POC','MTR');

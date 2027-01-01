@@ -494,9 +494,13 @@ def workbench():
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+from calc.testbench import attach
+field = attach(Field(DEVICES, TAGS, lambda device: channel(device, "sv")))
+from calc.templates import catalog
+catalog()  # build the shared tooltip pictures once
 app.include_router(make_router(
     lambda company, auth: check(company, auth),
-    Field(DEVICES, TAGS, lambda device: channel(device, "sv")),
+    field,
     lambda: Storage(USERDATA / "workbench.db"),
 ))
 

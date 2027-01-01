@@ -2,18 +2,23 @@
 from __future__ import annotations
 
 import ast
+import re
 import time
 from typing import Annotated, Any, Callable
 
 import numpy as np
-from fastapi import APIRouter, Depends, Header, HTTPException
-from pydantic import BaseModel, Field as Limit
+from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, FiniteFloat, Field as Limit
 
 from calc.data import DERIVED, Field, WellData
 from calc.engine import LIMITS, Runner, evaluate, explain, parse, plain, references, report
 from calc.functions import REGISTRY
 from calc.storage import NameTaken, Storage
 from calc.templates import catalog
+from calc.library import mine
+from calc.routes import example, mount, only
+from live.web import tag_names
 from calc.values import STEP, CalcError
 
 Params = Annotated[dict[str, float], Limit(default_factory=dict, max_length=200)]
@@ -31,6 +36,34 @@ class Code(BaseModel):
 class Moment(Code):
     state: str = Limit(max_length=200)
     time: int
+
+
+class Apply(BaseModel, extra="forbid", strict=True):
+    stream: str = Limit(min_length=1, max_length=80, pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
+    params: dict[str, FiniteFloat] = Limit(default_factory=dict, max_length=200)
+    well: int = Limit(1, ge=1, le=25)
+
+
+class Tip(BaseModel, extra="forbid"):
+    high: str = Limit("", max_length=1000)
+    low: str = Limit("", max_length=1000)
+    misleads: str = Limit("", max_length=1000)
+    history: str = Limit("", max_length=1000)
+
+
+class Formula(BaseModel, extra="forbid"):
+    name: Name
+    formula: str = Limit(min_length=1, max_length=4000)
+    description: str = Limit("", max_length=1000)
+    unit: str = Limit("", max_length=80)
+    tip: Tip | None = None
+
+
+FORMULA_EXAMPLE = {
+    "name": "My fast RSI", "formula": "rsi(X, 6)", "unit": "", "description": "Share moving upward.",
+    "tip": {"high": "Most moves were upward.", "low": "Most moves were downward.",
+            "history": "Six changes", "misleads": "Can stay near an extreme."},
+}
 
 
 class Pair(BaseModel):
@@ -74,8 +107,9 @@ def state_stats(run: Runner, result: dict[str, Any], state: dict[str, Any] | Non
 
 
 def make_router(check: Callable[[str, str | None], str], field: Field, storage: Callable[[], Storage]) -> APIRouter:
-    def signed_in(companyId: str, authorization: str | None = Header(None)) -> None:
-        check(companyId, authorization)
+    def signed_in(companyId: str = Query(examples=["000"]),
+                  token: HTTPAuthorizationCredentials | None = Depends(HTTPBearer(auto_error=False))) -> None:
+        check(companyId, f"Bearer {token.credentials}" if token else None)
 
     router = APIRouter(prefix="/sandbox", dependencies=[Depends(signed_in)])
 
@@ -97,15 +131,54 @@ def make_router(check: Callable[[str, str | None], str], field: Field, storage: 
 
     # ------------------------------------------------------------ reference
 
-    @router.get("/functions")
+    mount(router, field, storage)
+
+    @router.get("/functions", dependencies=only(), responses=example({"functions": [
+        {"name": "rsi", "library": "Beta", "example": "rsi(TP, 6)"}]}))
     def functions() -> dict[str, Any]:
         return {"functions": [f.as_dict() for f in {f.name: f for f in REGISTRY.values()}.values()]}
 
-    @router.get("/formulas")
+    @router.get("/formulas", dependencies=only(), responses=example({"formulas": [
+        {"id": "B04", "name": "Resistance Band", "library": "Beta", "one_stream": True}]}))
     def formulas() -> dict[str, Any]:
-        return {"formulas": catalog()}
+        return {"formulas": catalog() + mine(storage())}
 
-    @router.get("/workbench")
+    @router.post("/formulas", dependencies=only())
+    def create_formula(body: Formula = Body(examples=[FORMULA_EXAMPLE])):
+        """Check and save one expression that uses X as its only stream."""
+        return mine(storage(), "create", body=body)
+
+    @router.put("/formulas/{formula_id}", dependencies=only())
+    def update_formula(formula_id: str = Path(examples=["my-3"]),
+                       body: Formula = Body(examples=[FORMULA_EXAMPLE])):
+        """Replace a formula in Mine. Shipped formulas are protected."""
+        return mine(storage(), "update", formula_id, body)
+
+    @router.delete("/formulas/{formula_id}", dependencies=only(), responses=example({"deleted": "my-3"}))
+    def delete_formula(formula_id: str = Path(examples=["my-3"])):
+        """Remove a formula from Mine."""
+        return mine(storage(), "delete", formula_id)
+
+    @router.post("/formulas/{formula_id}/apply", dependencies=only())
+    def apply(formula_id: str = Path(examples=["B04"]),
+              body: Apply = Body(examples=[{"stream": "TP", "well": 3, "params": {}}])) -> dict[str, Any]:
+        """Runs a single-stream library formula on one stream, and hands back the code it ran."""
+        pack = mine(storage()) if formula_id.startswith("my-") else catalog()
+        t = next((t for t in pack if t["id"] == formula_id), None)
+        if t is None:
+            raise HTTPException(404, "No formula with that id")
+        known = body.stream in field.names or body.stream in DERIVED
+        if not t["one_stream"] or not known:
+            message = f"There is no stream called {body.stream}" if t["one_stream"] else f"{t['name']} needs more than one stream"
+            return {"ok": False, "errors": [CalcError(message, None, "", "Binding").as_dict()], "stream": body.stream, "code": t["code"]}
+        code = re.sub(r"(?m)^X = TP\b.*$", f"X = {body.stream}", t["code"])
+        result = preview(Code(source=code, params=body.params, name=t["name"], well=body.well))
+        if result["ok"] and body.params.keys() - {p["label"] for p in result["parameters"]}:
+            raise HTTPException(422, "Use the parameter labels shown by this formula.")
+        return result | {"stream": body.stream, "code": code}
+
+    @router.get("/workbench", dependencies=only(), responses=example({
+        "tags": [{"names": ["BT_STEADY"], "group": "Beta test bench"}], "wells": [{"well": 3}]}))
     def workbench() -> dict[str, Any]:
         names: dict[str, list[str]] = {}
         for name, target in field.names.items():
@@ -113,15 +186,19 @@ def make_router(check: Callable[[str, str | None], str], field: Field, storage: 
         tags = [{"names": names[f"{t}.{f}"], "type": t, "field": f, "title": s["title"], "unit": s["unit"],
                  "kind": {"NUMBER": "num", "BOOLEAN": "bool"}.get(s["dataType"], "cat")} for (t, f), s in field.specs.items()]
         wells = [{"well": w, "name": field.devices[20000 + w]["name"].removesuffix(" POC"),
-                  "devices": {t: field.device_for(t, w) for t in ("MTR", "POC", "CMP")}} for w in field.wells()]
+                  "devices": {t: field.device_for(t, w) for t in ("MTR", "POC", "CMP", "TST")}} for w in field.wells()]
+        for tag in tags:
+            if tag["type"] == "TST":
+                tag["group"] = "Beta test bench"
         return {"tags": tags, "derived": DERIVED, "wells": wells, "limits": LIMITS}
 
-    @router.get("/series")
-    def series(well: int, tags: str) -> dict[str, Any]:
+    @router.get("/series", dependencies=only("well", "tags"))
+    def series(well: int = Query(ge=1, le=25, examples=[3]),
+               tags: str = Query(min_length=1, max_length=4096, examples=["TP,BT_GAPS"])) -> dict[str, Any]:
         try:
             data = WellData(field, well)
             out = {}
-            for name in dict.fromkeys(tags.split(",")[:40]):
+            for name in tag_names(tags):
                 val = data.alias(name)
                 if val is None:
                     raise HTTPException(400, f"No measurement called {name}")

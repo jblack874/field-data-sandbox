@@ -49,7 +49,7 @@ class Field:
         return sorted(d - 20000 for d in self.devices if d // 10000 == 2)
 
     def device_for(self, type_code: str, well: int) -> int:
-        return {"MTR": 10000 + well, "POC": 20000 + well, "CMP": compressor_for(well)}[type_code]
+        return {"TST": 90001, "MTR": 10000 + well, "POC": 20000 + well, "CMP": compressor_for(well)}[type_code]
 
 
 class WellData:
@@ -71,7 +71,8 @@ class WellData:
         self.times = self.start + STEP * np.arange(self.n)
 
     def _frame(self, device: int) -> pd.DataFrame | None:
-        return self.field.frame_for(self.field.devices[device])
+        meta = self.field.devices.get(device)
+        return self.field.frame_for(meta) if meta else None
 
     def stream(self, device: int, field_id: str, node: Any = None) -> Val:
         meta = self.field.devices.get(device)

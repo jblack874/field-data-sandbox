@@ -1,0 +1,246 @@
+[
+  {
+    "name": "Q01",
+    "question": "What was the last available reading for each tag on this well, and how old was it?",
+    "parameters": {
+      "at": "timestamp_ms",
+      "well": "well"
+    },
+    "example": {
+      "at": 1796688000000,
+      "well": 3
+    }
+  },
+  {
+    "name": "Q02",
+    "question": "Which readings were recorded for this tag during this period?",
+    "parameters": {
+      "well": "well",
+      "tag": "tag",
+      "start": "timestamp_ms",
+      "end": "timestamp_ms"
+    },
+    "example": {
+      "well": 3,
+      "tag": "TP",
+      "start": 1796083200000,
+      "end": 1796688000000
+    }
+  },
+  {
+    "name": "Q03",
+    "question": "How did this Beta result change alongside the actual reading?",
+    "parameters": {
+      "formula": "formula",
+      "well": "well",
+      "tag": "tag",
+      "start": "timestamp_ms",
+      "end": "timestamp_ms"
+    },
+    "example": {
+      "formula": "B04",
+      "well": 3,
+      "tag": "TP",
+      "start": 1796083200000,
+      "end": 1796688000000
+    }
+  },
+  {
+    "name": "Q04",
+    "question": "Which field readings are unusually rare at the latest close, rarest first?",
+    "parameters": {
+      "rarity": "number"
+    },
+    "example": {
+      "rarity": 500
+    }
+  },
+  {
+    "name": "Q05",
+    "question": "Which field readings have met the 1 in 500 attention rule for 30 minutes?",
+    "parameters": {},
+    "example": {}
+  },
+  {
+    "name": "Q06",
+    "question": "At each reading, what was the newest value of the second tag already on hand and within its age limit?",
+    "parameters": {
+      "well": "well",
+      "tag": "tag",
+      "other": "tag",
+      "max_age_ms": "duration_ms",
+      "start": "timestamp_ms",
+      "end": "timestamp_ms"
+    },
+    "example": {
+      "well": 3,
+      "tag": "TP",
+      "other": "CP",
+      "max_age_ms": 1800000,
+      "start": 1796083200000,
+      "end": 1796688000000
+    }
+  },
+  {
+    "name": "Q07",
+    "question": "When was this tag missing, including gaps at either end of the period?",
+    "parameters": {
+      "well": "well",
+      "tag": "tag",
+      "start": "timestamp_ms",
+      "end": "timestamp_ms"
+    },
+    "example": {
+      "well": 3,
+      "tag": "TP",
+      "start": 1796083200000,
+      "end": 1796688000000
+    }
+  },
+  {
+    "name": "Q08",
+    "question": "Which tags are still reporting a value unchanged for at least three hours?",
+    "parameters": {},
+    "example": {}
+  },
+  {
+    "name": "Q09",
+    "question": "What share of each day's expected readings arrived on this well, by tag?",
+    "parameters": {
+      "start": "timestamp_ms",
+      "end": "timestamp_ms",
+      "well": "well"
+    },
+    "example": {
+      "start": 1796083200000,
+      "end": 1796688000000,
+      "well": 3
+    }
+  },
+  {
+    "name": "Q10",
+    "question": "Which one-step moves exceeded the chosen size, and when did each first recover by half?",
+    "parameters": {
+      "well": "well",
+      "tag": "tag",
+      "start": "timestamp_ms",
+      "end": "timestamp_ms",
+      "sizes": "number"
+    },
+    "example": {
+      "well": 3,
+      "tag": "TP",
+      "start": 1796083200000,
+      "end": 1796688000000,
+      "sizes": 4
+    }
+  },
+  {
+    "name": "Q11",
+    "question": "By month, how many big moves recovered by half, and how long did the completed recoveries take?",
+    "parameters": {
+      "well": "well",
+      "tag": "tag",
+      "start": "timestamp_ms",
+      "end": "timestamp_ms",
+      "sizes": "number"
+    },
+    "example": {
+      "well": 3,
+      "tag": "TP",
+      "start": 1796083200000,
+      "end": 1796688000000,
+      "sizes": 4
+    }
+  },
+  {
+    "name": "Q12",
+    "question": "How does this tag compare with the previous period of equal length?",
+    "parameters": {
+      "start": "timestamp_ms",
+      "well": "well",
+      "tag": "tag",
+      "end": "timestamp_ms"
+    },
+    "example": {
+      "start": 1796601600000,
+      "well": 3,
+      "tag": "TP",
+      "end": 1796688000000
+    }
+  },
+  {
+    "name": "Q13",
+    "question": "How do wells compare on this Beta result at the same bar close?",
+    "parameters": {
+      "formula": "formula",
+      "at": "timestamp_ms",
+      "tag": "tag"
+    },
+    "example": {
+      "formula": "B04",
+      "at": 1796688000000,
+      "tag": "TP"
+    }
+  },
+  {
+    "name": "Q14",
+    "question": "Which alarms were open at this time, and for how long?",
+    "parameters": {
+      "at": "timestamp_ms"
+    },
+    "example": {
+      "at": 1796688000000
+    }
+  },
+  {
+    "name": "Q15",
+    "question": "What were the low, high, average, reading count and missing slots by hour or day?",
+    "parameters": {
+      "period_ms": "hour_or_day",
+      "well": "well",
+      "tag": "tag",
+      "start": "timestamp_ms",
+      "end": "timestamp_ms"
+    },
+    "example": {
+      "period_ms": 3600000,
+      "well": 3,
+      "tag": "TP",
+      "start": 1796083200000,
+      "end": 1796688000000
+    }
+  },
+  {
+    "name": "Q16",
+    "question": "Which readings reached this well's history late, and by how much?",
+    "parameters": {
+      "well": "well",
+      "start": "timestamp_ms",
+      "end": "timestamp_ms"
+    },
+    "example": {
+      "well": 3,
+      "start": 1796083200000,
+      "end": 1796688000000
+    }
+  },
+  {
+    "name": "Q17",
+    "question": "Which 15-minute bars disagree with a fresh build from the raw readings? A clean load returns no rows.",
+    "parameters": {
+      "start": "timestamp_ms",
+      "end": "timestamp_ms"
+    },
+    "example": {
+      "start": 1796083200000,
+      "end": 1796086800000
+    }
+  },
+  {
+    "name": "Q18",
+    "question": "At the last load, how many rows and bytes did each table use, and what was its latest timestamp?",
+    "parameters": {},
+    "example": {}
+  }
+]
