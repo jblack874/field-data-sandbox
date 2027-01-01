@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/static/vendor/codemirror/show-hint.css">
   <link rel="stylesheet" href="/static/vendor/codemirror/dialog.css">
   <link rel="stylesheet" href="/static/workbench.css">
+  <link rel="stylesheet" href="/static/page.css">
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js" defer></script>
   <script src="/static/vendor/codemirror/codemirror.js" defer></script>
   <script src="/static/vendor/codemirror/python.js" defer></script>
@@ -17,6 +18,11 @@
   <script src="/static/vendor/codemirror/search.js" defer></script>
   <script src="/static/vendor/codemirror/matchbrackets.js" defer></script>
   <script src="/static/vendor/codemirror/comment.js" defer></script>
+  <script src="/static/page-lang.js" defer></script>
+  <script src="/static/page-streams.js" defer></script>
+  <script src="/static/page-tips.js" defer></script>
+  <script src="/static/page-builder.js" defer></script>
+  <script src="/static/page-live.js" defer></script>
   <script src="/static/workbench.js" defer></script>
 </head>
 <body>
@@ -25,6 +31,10 @@
     <nav aria-label="Pages"><a href="/">Trends</a><a href="/workbench" aria-current="page">Workbench</a></nav>
     <div class="hdr-actions">
       <label class="inline" id="well-label" hidden>Well <select id="sel-well"></select></label>
+      <span class="panel-buttons" id="panel-buttons"><button id="btn-formulas" type="button" class="secondary chip" data-focus="formulas" aria-haspopup="dialog">ƒ Formulas</button>
+      <button id="btn-builder" type="button" class="secondary chip" aria-pressed="false">Builder</button>
+      <button id="btn-code" type="button" class="secondary chip" aria-pressed="false">Code</button></span>
+      <label class="inline" id="learn-wrap" hidden title="Pins short labels onto the chart"><input id="chk-learn" type="checkbox" role="switch"> Learn</label>
       <button id="btn-theme" type="button" class="secondary chip">Theme: Auto</button>
       <button id="btn-signout" type="button" class="secondary chip" hidden>Sign out</button>
     </div>
@@ -42,8 +52,11 @@
   </section>
 
   <main id="app" class="work" hidden>
+    <section id="streams" class="streams" aria-label="Streams"></section>
+
     <section class="left" aria-label="Chart">
       <div class="bar">
+        <button id="btn-streams" type="button" class="secondary" aria-pressed="true">Streams</button>
         <div class="seg" id="ranges" role="group" aria-label="Time range"></div>
         <button id="btn-add" type="button" class="secondary">+ Measurement</button>
         <button id="btn-axes" type="button" class="secondary" aria-expanded="false">Axes &amp; lines</button>
@@ -67,15 +80,18 @@
       </div>
       <div id="badges" class="badges" aria-live="polite"></div>
       <div id="axes-panel" class="panel axes" hidden></div>
-      <div id="chart" class="chart" role="img" aria-label="Trend chart"></div>
+      <div id="live" class="live" role="status" hidden></div>
+      <div class="chart-wrap"><div id="chart" class="chart" role="img" aria-label="Trend chart"></div><div id="learn" class="learn"></div></div>
+      <div id="key" class="key" aria-label="What the colors and lines mean"></div>
       <p id="chart-note" class="note"></p>
+      <p id="wheel-note" class="note"></p>
       <div class="tabs" role="tablist" id="left-tabs"></div>
       <div id="left-body" class="panel tab-body" role="tabpanel"></div>
     </section>
 
     <div id="split" class="split" role="separator" aria-orientation="vertical" aria-label="Resize editor" tabindex="0"></div>
 
-    <section class="right" aria-label="Calculation editor">
+    <section id="panel-code" class="right" aria-label="Calculation editor">
       <div class="bar">
         <input id="calc-name" aria-label="Calculation name" placeholder="Name this calculation" maxlength="80">
         <button id="btn-save" type="button">Save</button>
@@ -101,7 +117,9 @@
       <div id="tab-functions" hidden></div>
       <div id="tab-saved" hidden></div>
     </section>
+    <section id="panel-builder" class="right panel-builder" aria-label="Formula builder" hidden></section>
   </main>
+  <footer id="services" class="services" aria-label="Services" hidden></footer>
   <dialog id="dialog"></dialog>
   <div id="hover" class="hover" role="tooltip" hidden></div>
 </body>

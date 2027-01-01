@@ -1,16 +1,41 @@
 # Workbench
 
-Write a calculation in the browser and see it on the chart with the measurements it uses. If the calculation decides a state such as NORMAL or CRITICAL, the chart is colored with that state at every reading, and clicking any time shows why.
+Switch streams on and off, put formulas on them, and build your own formulas out of steps. Or write a whole calculation as code. If the calculation decides a state such as NORMAL or CRITICAL, the chart is colored with that state at every reading, and clicking any time shows why.
 
 Everything here is synthetic. Every limit is a demonstration value, not an operating limit. Alarms only inform; nothing in the workbench can control equipment.
 
-![Workbench](images/workbench.png)
+![Streams and formulas](images/page-streams.png)
 
-## Tutorial: your first pressure differential and state alarm
+## Tutorial 1: a stream, a formula, and one of your own
+
+1. Start the server, open the page, sign in, and click **Workbench**. Turn off **Calculation in the code panel** at the top of the streams list, so the chart only shows what you switch on.
+2. Switch on **Tubing Pressure** and **Casing Pressure**. Both are in PSIG, so they share an axis. Switch on **Flow Rate**: it gets the other side. Switch on **Flow Temp**: a third unit opens a second lane under the first, lined up in time.
+3. Press **ƒ** beside Tubing Pressure. Move down the list with the mouse or the arrow keys, and a card shows each formula before and after on your own well. Press **i** to keep a card open, and **Code** to see the code.
+4. Pick **Rolling Z-Score**. It draws in a lane under the stream, and a tag for it appears under Tubing Pressure in the list. The tag has its own switch, settings (**⚙**) and remove (**×**).
+5. Open **⚙** and change the time span to 30 days. On 7-day data the result goes blank and says why: "Needs 30 days of history. This file has 7 days." Put it back to 24h.
+6. Press **Open in builder**. The panel shows the same formula as steps, with a sentence on top and the code below.
+7. Press **+ Add a step** and pick **abs**. Add another and pick **> is above**, with the number 2. Add **hold_for**, set to 30 minutes. Each step has its own small picture, and the chart follows as you go.
+8. Change a step and watch the code. Change the code and watch the steps. If you write something the steps cannot show, the panel says **Edited by hand**, keeps your code, and offers the way back.
+9. Give it a name, open **Save to library**, write one line about it, and save. It is now under **Mine** in the ƒ list of every stream, on every well.
+
+Turn on **Learn** at the top right for short labels on the chart itself. Everything you switch on comes back after a reload.
+
+### Reading gaps
+| You see | It means |
+|---|---|
+| A break with hatching | Brief gap: 45 minutes or less. A state strip keeps its last color, hatched |
+| Gray | No signal for more than 45 minutes |
+| Quiet blue tint | Expected down: the equipment says it is shut in or idle |
+| Purple, "check the sensor" | Frozen: readings arrive but have not changed for 3 hours while the equipment runs |
+| A single dot | One reading with a gap on both sides |
+
+A compressor trip is not counted as expected. The sample and 90-day data have no gaps, so you will only see these once the Beta test bench streams arrive.
+
+## Tutorial 2: your first pressure differential and state alarm, in code
 
 On the 7-day sample data.
 
-1. Start the server, open the page, sign in, and click **Workbench**. A starter calculation is already in the editor. Click **New** to begin with a short one instead.
+1. Press **Code** at the top of the page and turn **Calculation in the code panel** on. A starter calculation is already in the editor. Click **New** to begin with a short one instead.
 2. You now have `DP = TP - CP`: tubing pressure minus casing pressure. It is drawn as soon as you stop typing, with both sources behind it.
 3. Add a rolling average and how far the pressure sits from it. Type this under the `DP` line:
    ```
@@ -58,7 +83,7 @@ It reads like Python, but only a fixed list of features is allowed. There are no
 | `tag("20001", "Tubing Pressure")` | One fixed device, whichever well is selected |
 | `calc("Pressure watch", "DP")` | An output of another saved calculation, with its saved limits |
 
-The **Functions** tab lists all 77 functions with an example each. The **Formula library** tab holds the 200 ready-made formulas; adding one puts editable code in the editor.
+In the code panel, the **Functions** tab lists all 77 functions with an example each. The **Formula library** tab holds the 200 ready-made formulas; **Add to code** puts editable code in the editor, and **Draw it** puts the formula straight on a stream. Default, Beta and Mine are kept apart everywhere.
 
 ### Rules worth knowing
 - **Grid.** Everything runs on 15-minute slots. A reading belongs to the slot it was stamped in, and the last valid one wins. Empty slots stay empty and are never filled in.
@@ -73,7 +98,7 @@ The **Functions** tab lists all 77 functions with an example each. The **Formula
 ### Three different ways to cut
 | Want | Use | Changes the data? |
 |---|---|---|
-| Less time | The range buttons, the wheel or the slider | No |
+| Less time | The range buttons, the wheel or the slider. When the chart is taller than its panel the wheel scrolls, and Ctrl with the wheel zooms | No |
 | A fixed axis range | **Axes & lines**, From and To. Readings outside are marked with triangles at the edge | No |
 | Fewer decimals in the value | `trunc(DP, 1)` or `round(DP, 1)` | Yes |
 
@@ -86,6 +111,8 @@ df = wb.history("Pressure watch", well=3)
 `states()` and `alarms()` return tables too. All routes are listed at `/docs`.
 
 ## Your saved work
+Formulas saved under **Mine** stay in this browser until the server can store them, then move there by themselves the next time the page opens. Until then, clearing the browser's data removes them.
+
 Calculations, revisions, layouts and acknowledgments are in `userdata/workbench.db`. The folder is never committed, so back it up yourself: stop the server and copy it, or use **Back up all** on the **Saved** tab, which covers the current version of each calculation but not older revisions.
 
 ## What was built from the directive
@@ -99,7 +126,9 @@ The full request is in [ENGINEERING_WORKBENCH_DIRECTIVE.txt](ENGINEERING_WORKBEN
 | 200 formulas | Built | Each one compared, reading by reading, with a second evaluator that shares no code |
 | States, hysteresis, persistence, priority | Built | Section 16 table, in tests and in the browser |
 | State background, ribbons, limits, markers, badge, colored line, reasons | Built | Browser run |
-| Up to 8 axes with side, range, log, flip, name | Built | Browser run |
+| Axes with lane, side, range, log, flip, name | Built. Two units to a lane, then a new lane opens | Browser tests |
+| Streams list, formula dropdown, builder, cards, Learn | Built | Browser tests |
+| Live feed, service strip, Beta library, test bench streams | **Page side only.** Tested against a stand-in, never against the real backend | Browser tests with a stand-in |
 | Replay, compare, all wells, alarms, layouts, CSV, revisions, export and import | Built | Tests and browser run |
 | Python client | Built | Test |
 | Development, Beta and Production stages with promotion and rollback | **Not built.** Loading and saving an old revision is the only rollback | |
@@ -112,4 +141,5 @@ The full request is in [ENGINEERING_WORKBENCH_DIRECTIVE.txt](ENGINEERING_WORKBEN
 ## Known limits
 - The chart library loads from the internet, as on the Trends page. The editor is stored in the repo.
 - One calculation may have up to 20,000 characters, 60 outputs, 12 chained levels and 20 seconds of run time.
+- The page's browser tests need Playwright: `pip install playwright`, then `playwright install chromium`. Without it they are skipped.
 - Compare says where two versions disagree. It does not say which is right, and it never uses the hidden answer key.
