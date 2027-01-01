@@ -1,13 +1,63 @@
 # Field Data Sandbox
 
-A practice SCADA site that runs on your laptop. It serves 90 days of synthetic oil and gas history for 25 wells (sales meters, rodlift controllers and compressors) through an API shaped like zdSCADA's three documented calls, with a trend dashboard, hidden faults and a detector baseline to test an engine against.
+**A practice SCADA platform that runs on your laptop: synthetic oil and gas data, an API, live-style charts, and a library of formulas you can put on any stream.**
+
+It serves 90 days of made-up history for 25 wells through an API shaped like zdSCADA's three documented calls. On top of that sit a trend dashboard, a Workbench for writing calculations and alarm states, hidden faults, and a detector to test an engine against.
 
 All data is synthetic. This project is not affiliated with or connected to zdSCADA. Never put real company data or credentials in it.
 
-## Next iteration
-**[Next iteration implementation plan](docs/NEXT_ITERATION_PLAN.md)** (draft): live data every 2 to 30 seconds, alarms that text you, and hosting on Render.
+![Workbench](docs/images/workbench.png)
 
-Jump to: [decisions to make](docs/NEXT_ITERATION_PLAN.md#1-decisions-to-make) · [library set](docs/NEXT_ITERATION_PLAN.md#8-library-set) · [build steps](docs/NEXT_ITERATION_PLAN.md#9-build-steps) · [ChatGPT handoff](docs/NEXT_ITERATION_PLAN.md#10-chatgpt-handoff)
+| | |
+|---|---:|
+| Devices: 25 sales meters, 25 rodlift controllers, 3 compressors | 53 |
+| Data streams | 508 |
+| Functions in the calculation language | 77 |
+| Ready-made formulas in the Default library | 200 |
+| Automatic checks | 335 |
+
+**Jump to:** [Run it](#run-it-windows) · [Default and Beta libraries](#two-formula-libraries) · [What's next](#whats-next) · [Workbench guide](docs/WORKBENCH.md) · [Status](#status)
+
+## Two formula libraries
+
+| | Default | Beta |
+|---|---|---|
+| What it holds | 200 engineering formulas: pressure, flow, compression, rod lift, statistics, data quality | Momentum formulas: how hard a stream is moving, and how unusual that is for that one asset |
+| State | **Works.** Open it in the Workbench, under Formula library | **In progress.** Not in this repo yet |
+| Rule | Changes only after review | Formulas get tested here first, and move to Default one at a time |
+
+### First Beta formulas
+
+| Id | Formula | What it tells you |
+|---|---|---|
+| B01, B02 | Fast RSI, Slow RSI | Share of recent moves that were upward, over a short and a longer run |
+| B03 | Rolling Delta RSI | Recent movement breaking away from the longer run |
+| B04 | Resistance Band | The same delta, with a pull that stiffens near the limits so a pinned signal keeps counting |
+| B05 | Kalman Speed | Direction and speed, counted in the asset's own normal moves |
+| B06 | Band Times Speed | A hard move that is also fast |
+| B07 | Move Size | One change against what is normal for that asset |
+| B08 | Band Rarity | How rare this is for this asset: 500 means one reading in 500 |
+| B09 | Fade Check | The delta still reads down while the speed has turned up |
+| B10 | Frozen Signal | Readings keep arriving but the value never changes |
+| B11 | Needs Attention | Rare for this asset, lasting 30 minutes, with a live sensor |
+
+Each one will open in the same tooltip as the Default formulas and draw on a synthetic stream straight away. The tooltip will show what high and low mean, when it misleads, and a code card with the formula, standalone Python, the endpoint call and the SQL.
+
+**They say "unusual", not "wrong".** They have been tested on synthetic data and on daily stock prices. They have not been tested on real field data, and no detection accuracy is claimed.
+
+## What's next
+
+| Step | State |
+|---|---|
+| Beta library with code cards, test streams with known shapes, tables and queries | Building |
+| Page: stream switches, a formula dropdown on each stream, a formula builder in a side panel | Next |
+| Live data every 2 to 30 seconds, and alarms that send a text | Planned |
+| Public hosting | Planned |
+| Paid data connections | Planned |
+
+The design is in the [next iteration plan](docs/NEXT_ITERATION_PLAN.md) (draft): [decisions](docs/NEXT_ITERATION_PLAN.md#1-decisions-to-make) · [library set](docs/NEXT_ITERATION_PLAN.md#8-library-set) · [build steps](docs/NEXT_ITERATION_PLAN.md#9-build-steps).
+
+There is no public site yet. It runs on your own computer.
 
 ## Run it (Windows)
 1. Install Python 3.11 or later.
@@ -25,14 +75,14 @@ Keep `answer_key/` away from your engine and from any AI helping you tune it unt
 ## Workbench
 Write a calculation in the browser, see it drawn with the measurements it uses, and see the state it gives at every reading. Open **Workbench** at the top of the page. [docs/WORKBENCH.md](docs/WORKBENCH.md) has a tutorial, the language and what is not built yet.
 
-![Workbench](docs/images/workbench.png)
-
 ## Status
 | Part | State |
 |---|---|
 | API server | Works: the three zdSCADA calls, alert routes, trouble mode |
 | Dashboard | Works. Alerts appear once a detector run is in `results/` |
 | Workbench | Works: calculations, 200 formulas, states on the chart, alarms, replay, compare, revisions |
+| Beta momentum library | In progress, not in this repo yet |
+| Live data, texts, hosting | Planned |
 | Synthetic data | Works |
 | Baseline detector and engine adapter | Works on data the puller has stored |
 | Data puller | Works |
