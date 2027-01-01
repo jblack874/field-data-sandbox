@@ -11,6 +11,7 @@ Plain JavaScript and ECharts. No build step: change a file, refresh the browser.
 | `static/page-builder.js` | The builder panel and the Mine library |
 | `static/page-lang.js` | Turns steps into code and code into steps. Runs nothing |
 | `static/page-tips.js` | Tooltip cards, the key under the chart, Learn labels |
+| `static/page-calc.js` | Calculated streams: save, edit, delete. The second stream for a formula on two |
 | `static/page-live.js` | Live feed and service strip |
 | `static/page.css`, `workbench.css` | Looks. All colors are named at the top of `workbench.css` |
 

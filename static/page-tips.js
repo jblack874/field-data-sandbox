@@ -96,7 +96,7 @@
       const f = P.formula(a); if (!f) return null;
       const tip = f.tip || {}, windows = f.windows && f.windows.length ? `Looks back ${f.windows.map((w) => WB.span(w)).join(", ")}.` : "", stream = b || (!finance() && f.preload && f.preload.stream) || WB.home();
       const holder = h("div", { cls: "picture" }), code = h("div", {}), demo = f.demo;
-      if (demo && demo.input) fill(holder, picture(demo.input, demo.output, WB.css("--accent"), "Made-up signal")); else if (P.oneStream(f)) demoOf(`f${f.id}${stream}${f.formula}`, P.withStart(P.codeOf({ fid: f.id, stream, windows: {} }), f, stream), stream, holder);
+      if (demo && demo.input) fill(holder, picture(demo.input, demo.output, WB.css("--accent"), "Made-up signal")); else if (P.drawable(f)) { const second = P.twoStream(f) ? S.ref.tags.map((t) => t.names[0]).find((n) => n !== stream && (finance() || n === "CP" || n === "TP")) : undefined; demoOf(`f${f.id}${stream}${f.formula}`, P.withStart(P.codeOf({ fid: f.id, stream, second, windows: {} }), f, stream), stream, holder); }
       const own = P.startsFromNormal(f), misleads = tip.misleads && own ? tip.misleads.replace(/ ?(The starting limit of \d+ is an example|Check the units before using the example range of \d+ to \d+)\./, "").trim() : tip.misleads;
       return [h("h2", {}, f.name, " ", P.beta(f)), h("p", {}, inBars(f.description)), holder,
         h("dl", {}, part("High means", tip.high), part("Low means", tip.low), part("When it misleads", misleads || (f.limitations || []).map((x) => x.replace(/^\w+: /, "")).join(" ")), part("History needed", tip.history || windows), own ? part("Limits", `Start at 3 SD from this stream's own normal, from its last ${WB.span("7d")}. You can edit them.`) : "", part("On prices", P.priceNote(f.functions || []))),
@@ -113,9 +113,9 @@
     if (kind === "stream") {
       const t = S.tagByName[a], raw = S.raw[a], made = P.bench()[a], word = P.wordAt(a, WB.cutTime() - STEP); if (!t) return null;
       const w = WB.thisWell(), known = raw && raw.kind === "num" ? raw.values.filter((v) => v !== null) : [];
-      return [h("h2", {}, t.title), t.type === "STK" ? h("p", {}, `${t.company}. Closing price in US dollars, adjusted for splits and dividends.${t.saved ? "" : " No prices are saved for it yet."}`) : h("p", {}, `${t.unit || (t.kind === "bool" ? "True or false" : "Words")}, from device ${(w && w.devices[t.type]) || 90001}, tag ${t.field}. Called `, h("code", {}, a), " in formulas."),
+      return [h("h2", {}, t.title), t.type === "STK" ? h("p", {}, `${t.company}. Closing price in US dollars, adjusted for splits and dividends.${t.saved ? "" : " No prices are saved for it yet."}`) : t.type === "CALC" ? h("p", {}, t.built_in ? "Built in. " : t.description ? `${t.description}. ` : "", "Worked out from its code each time, so it is never out of date. Called ", h("code", {}, a), " in formulas.") : h("p", {}, `${t.unit || (t.kind === "bool" ? "True or false" : "Words")}, from device ${(w && w.devices[t.type]) || 90001}, tag ${t.field}. Called `, h("code", {}, a), " in formulas."),
         made ? h("p", {}, made.shape || made.description || "") : "",
-        h("dl", {}, part("Range in this file", known.length ? `${num(known.reduce((p, q) => Math.min(p, q)))} to ${num(known.reduce((p, q) => Math.max(p, q)), t.unit)}` : ""), part("Signal now", word ? `${P.WORDS[word][0]}. ${P.WORDS[word][1]}` : ""))];
+        h("dl", {}, t.type === "CALC" ? [part("Measured inputs", (t.inputs || []).map((n) => (P.titleOf(n) === n ? n : `${P.titleOf(n)} (${n})`)).join(", ")), part("Calculated streams it uses", (t.uses || []).join(", ")), part("Code", h("pre", {}, t.source.trim()))] : "", part("Range in this file", known.length ? `${num(known.reduce((p, q) => Math.min(p, q)))} to ${num(known.reduce((p, q) => Math.max(p, q)), t.unit)}` : ""), part("Signal now", word ? `${P.WORDS[word][0]}. ${P.WORDS[word][1]}` : ""))];
     }
     if (kind === "state") {
       const s = S.result.states.find((x) => x.key === a), name = b; if (!s) return null;

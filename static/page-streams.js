@@ -4,7 +4,7 @@
 (window.FDS_PARTS = window.FDS_PARTS || []).push((WB) => {
   const { S, $, h, fill, api, guard, num, STEP, hooks, matches, inBars, finance } = WB;
   const P_ = S.page;
-  const GROUPS = { MTR: "Sales meter", POC: "Rodlift controller", CMP: "Compressor", TST: "Beta test bench", STK: "Stocks, closing price" };
+  const GROUPS = { MTR: "Sales meter", POC: "Rodlift controller", CMP: "Compressor", STK: "Stocks, closing price", CALC: "Calculated", TST: "Beta test bench" };
   const LIBRARIES = ["Default", "Beta", "Mine"];
   const SPANS = ["15m", "30m", "1h", "2h", "3h", "6h", "12h", "24h", "48h", "72h", "7d", "15d", "30d"];
   const done = new Map(); // applied formula id -> { key, pending | error | out, parameters }
@@ -15,6 +15,9 @@
   const library = (f) => f.library || "Default";
   /** Can go on any single stream. The server says so once it sends one_stream; until then it is worked out from the inputs. */
   const oneStream = (f) => (typeof f.one_stream === "boolean" ? f.one_stream : f.choices.includes("X") && !f.choices.some((c) => ["Y", "B", "G"].includes(c)) && !f.inputs.length);
+  /** Needs a second stream: the code has an X = line and a Y = line, and names no other input. */
+  const twoStream = (f) => !oneStream(f) && f.choices.includes("X") && f.choices.includes("Y") && !f.choices.some((c) => ["B", "G"].includes(c)) && !f.inputs.length;
+  const drawable = (f) => oneStream(f) || twoStream(f);
   const contract2 = () => S.formulas.some((f) => f.library && !f.local);
   const titleOf = (stream) => (S.tagByName[stream] || {}).title || stream;
   const key = (stream) => `tag:${stream}`;
@@ -79,11 +82,12 @@
   function codeOf(item) {
     const f = formula(item.fid); if (!f) return "";
     let code = f.code.replace(/^X\s*=.*$/m, `X = ${item.stream}`);
+    if (item.second) code = code.replace(/^Y\s*=.*$/m, `Y = ${item.second}`);
     if (Object.keys(item.windows || {}).length) code = code.replace(/"(\d+(?:m|h|d))"/g, (all, w) => (item.windows[w] ? `"${item.windows[w]}"` : all));
     return code;
   }
   const windowsOf = (f) => [...new Set([...f.code.matchAll(/"(\d+(?:m|h|d))"/g)].map((m) => m[1]))];
-  const keyOf = (item) => JSON.stringify([item.fid, item.stream, item.params, item.windows, S.well, (formula(item.fid) || {}).code]);
+  const keyOf = (item) => JSON.stringify([item.fid, item.stream, item.second || null, item.params, item.windows, S.well, (formula(item.fid) || {}).code]);
 
   // ---------------------------------------------------------------- limits that start from the stream's own normal
 
@@ -140,7 +144,7 @@
     done.set(item.id, { key: k, pending: true });
     let got = null;
     try {
-      if (contract2() && !f.local && !Object.keys(item.windows || {}).length) {
+      if (contract2() && !f.local && !item.second && !Object.keys(item.windows || {}).length) {
         got = await api(`/sandbox/formulas/${encodeURIComponent(f.id)}/apply`, { method: "POST", body: { stream: item.stream, well: S.well, params: item.params } }).catch((e) => { if (e.status === 404 || e.status === 405) return null; throw e; });
       }
       if (!got) got = await api("/sandbox/calculations/preview", { method: "POST", body: { source: codeOf(item), params: item.params, name: f.name.slice(0, 80), well: S.well } });
@@ -155,11 +159,11 @@
     WB.draw();
   }
 
-  async function apply(fid, stream) {
+  async function apply(fid, stream, second) {
     const f = formula(fid), began = performance.now();
     S.recent = [fid, ...S.recent.filter((x) => x !== fid)].slice(0, 20);
     if (!isOn(stream)) await setStream(stream, true);
-    const item = { id: `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, fid, stream, on: true, params: {}, windows: {} };
+    const item = { id: `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, fid, stream, ...(second ? { second } : {}), on: true, params: {}, windows: {} };
     S.applied.push(item); WB.remember();
     await runItem(item); WB.draw();
     S.page.lastFormula = { formula: f.name, stream, milliseconds: performance.now() - began };
@@ -174,7 +178,8 @@
       if (f.preload.well && f.preload.well !== S.well) await WB.setWell(f.preload.well);
     }
     if (!to) throw new Error("Pick a stream first.");
-    return apply(fid, S.tagByName[to].names[0]);
+    to = S.tagByName[to].names[0]; if (!twoStream(f)) return apply(fid, to);
+    const second = await S.page.askSecond(f, to); return second ? apply(fid, to, second) : null;
   }
 
   const days = (x) => finance() ? WB.bars(x * 96) : `${+x.toFixed(1)} day${+x.toFixed(1) === 1 ? "" : "s"}`;
@@ -195,7 +200,7 @@
   }
 
   function rowOf(item) {
-    const f = formula(item.fid), got = done.get(item.id), base = { id: item.id, formula: true, streams: [item.stream], color: colorFor(item.stream), library: f ? library(f) : "", title: `${f ? f.name : item.fid} on ${titleOf(item.stream)}` };
+    const f = formula(item.fid), got = done.get(item.id), base = { id: item.id, formula: true, streams: [item.stream], color: colorFor(item.stream), library: f ? library(f) : "", title: `${f ? f.name : item.fid} on ${titleOf(item.stream)}${item.second ? ` with ${titleOf(item.second)}` : ""}` };
     if (!got || got.pending) return { ...base, type: "num", message: "Working…" };
     if (got.error) return { ...base, type: "num", message: got.error };
     return { ...base, ...shape(got, item.stream, f) };
@@ -219,7 +224,7 @@
     for (const k of Object.keys(S.series)) if (k.startsWith("tag:") && S.series[k].visible) { const w = wordAt(k.slice(4), t); if (w && w !== "LIVE") out.push({ name: `${titleOf(k.slice(4))} signal`, value: WORDS[w] ? WORDS[w][0] : w, color: "" }); }
     return out;
   };
-  S.page.csvColumns = () => S.applied.filter((i) => i.on && done.get(i.id) && done.get(i.id).out).map((i) => { const o = done.get(i.id).out; return [`${formula(i.fid).name} on ${titleOf(i.stream)}`, o.unit, o.values]; });
+  S.page.csvColumns = () => S.applied.filter((i) => i.on && done.get(i.id) && done.get(i.id).out).map((i) => { const o = done.get(i.id).out; return [`${formula(i.fid).name} on ${titleOf(i.stream)}${i.second ? ` with ${titleOf(i.second)}` : ""}`, o.unit, o.values]; });
 
   // ---------------------------------------------------------------- small pictures
 
@@ -265,7 +270,7 @@
     const host = $("streams"); if (!S.result || !S.ref) return;
     $("app").classList.toggle("no-streams", !S.streamsOpen); $("btn-streams").setAttribute("aria-pressed", String(S.streamsOpen));
     if (!S.streamsOpen) return;
-    const now = JSON.stringify([S.mode, S.well, S.cut, S.result.count, view, S.calcOn, S.theme, S.isDark, Object.entries(S.series).map(([k, s]) => [k, s.visible, s.slot, s.color]), S.applied, [...done].map(([k, d]) => [k, d.key, d.pending, d.error]), Object.keys(S.raw).length, Boolean(S.signals), Object.keys(bench).length]);
+    const now = JSON.stringify([S.ref.tags.map((t) => t.names[0]).join(), S.mode, S.well, S.cut, S.result.count, view, S.calcOn, S.theme, S.isDark, Object.entries(S.series).map(([k, s]) => [k, s.visible, s.slot, s.color]), S.applied, [...done].map(([k, d]) => [k, d.key, d.pending, d.error]), Object.keys(S.raw).length, Boolean(S.signals), Object.keys(bench).length]);
     if (now === signature && !force) return;
     const active = document.activeElement, editing = host.contains(active) && active.matches("input[type=number], select");
     if (editing && !force) return;
@@ -298,6 +303,7 @@
       dot(word, true),
       h("button", { type: "button", cls: "fx", "aria-label": `Put a formula on ${x.title}`, "aria-haspopup": "dialog", "data-focus": `f:${name}`, onclick: (e) => menu(e.currentTarget, name) }, "ƒ")),
     word && word !== "LIVE" ? h("p", { cls: `sig-note sig-note-${word}` }, word === "FROZEN" ? "Frozen: check the sensor" : (WORDS[word] || [word])[0], old ? `, last reading ${WB.when(S.result.start + at * STEP).slice(5)}` : "") : "",
+    x.type === "CALC" && !x.built_in ? h("p", { cls: "calc-tools" }, h("button", { type: "button", cls: "link small", "aria-label": `Edit ${name}`, "data-focus": `ce:${name}`, onclick: guard(() => S.page.editStream(x)) }, "Edit"), h("button", { type: "button", cls: "link small", "aria-label": `Delete ${name}`, "data-focus": `cd:${name}`, onclick: () => S.page.deleteStream(name) }, "Delete")) : "",
     mine.map((a) => appliedRow(a, n))];
   }
 
@@ -306,7 +312,7 @@
     const blank = out && out.values.every((x) => x === null);
     return h("div", { cls: `applied${a.on ? " on" : ""}` }, h("div", { cls: "line" },
       toggle(a.on, `Draw ${name} on ${titleOf(a.stream)}`, colorFor(a.stream), guard(async () => { a.on = !a.on; WB.remember(); WB.draw(); if (a.on) { await runItem(a); WB.draw(); } }), `a:${a.id}`),
-      h("span", { cls: "name", "data-tip": `formula:${a.fid}:${a.stream}`, tabindex: 0, "data-focus": `an:${a.id}` }, name), beta(f),
+      h("span", { cls: "name", "data-tip": `formula:${a.fid}:${a.stream}`, tabindex: 0, "data-focus": `an:${a.id}` }, a.second ? `${name}, ${titleOf(a.second)}` : name), beta(f),
       h("span", { cls: "value" }, !got || got.pending ? "…" : got.error ? "error" : blank ? "blank" : v === true ? "true" : v === false ? "false" : num(v, out.unit)),
       h("button", { type: "button", cls: "icon", "aria-label": `Settings for ${name}`, "aria-expanded": String(openNow), "data-focus": `as:${a.id}`, onclick: () => { view.open = openNow ? null : a.id; render(true); } }, "⚙"),
       h("button", { type: "button", cls: "icon", "aria-label": `Remove ${name} from ${titleOf(a.stream)}`, "data-focus": `ax:${a.id}`, onclick: () => { S.applied = S.applied.filter((x) => x !== a); done.delete(a.id); WB.remember(); WB.draw(); } }, "×")),
@@ -331,12 +337,14 @@
           h("button", { type: "button", cls: "link small", onclick: () => { if (low) a.params[low.label] = q(0.05); if (high) a.params[high.label] = q(0.95); again(); } }, `Try ${low ? num(q(0.05)) : ""}${low && high ? " to " : ""}${high ? num(q(0.95)) : ""}`));
       }
     }
-    return h("div", { cls: "settings" },
+    const other = a.second ? h("label", {}, "Second stream (Y)", h("select", { onchange: (e) => { a.second = e.target.value; again(); } }, S.ref.tags.filter((t) => t.kind === "num" && t.names[0] !== a.stream).map((t) => h("option", { value: t.names[0], selected: t.names[0] === a.second }, t.title)))) : "";
+    return h("div", { cls: "settings" }, other,
       ps.map((p) => h("label", {}, p.label, h("input", { type: "number", step: "any", value: p.value, min: p.min, max: p.max, onchange: (e) => { const v = e.target.valueAsNumber; if (Number.isNaN(v) || v === p.default) delete a.params[p.label]; else a.params[p.label] = v; if (FROM_NORMAL[f.id]) a.own = false; again(); } }), p.unit || "")),
       windows.map((w, i) => h("label", {}, windows.length > 1 ? `Time span ${i + 1}` : "Time span", h("select", { onchange: (e) => { a.windows = { ...a.windows }; if (e.target.value === w) delete a.windows[w]; else a.windows[w] = e.target.value; again(); } },
         [...new Set([w, ...SPANS])].sort((p, q) => SPANS.indexOf(p) - SPANS.indexOf(q)).map((o) => h("option", { value: o, selected: (a.windows[w] || w) === o }, `${WB.span(o)}${o === w ? " (as written)" : ""}`))))),
-      !ps.length && !windows.length ? h("p", { cls: "note" }, "This formula has nothing to set.") : "", fit,
-      h("button", { type: "button", cls: "secondary chip", onclick: guard(() => S.page.openInBuilder(a)) }, "Open in builder"));
+      !a.second && !ps.length && !windows.length ? h("p", { cls: "note" }, "This formula has nothing to set.") : "", fit,
+      h("button", { type: "button", cls: "secondary chip", onclick: guard(() => S.page.openInBuilder(a)) }, "Open in builder"),
+      S.page.canSave() ? h("button", { type: "button", cls: "secondary chip", onclick: () => S.page.saveItem(a) }, "Save as stream") : "");
   }
 
   // ---------------------------------------------------------------- the formula dropdown
@@ -356,9 +364,9 @@
     const list = h("div", { cls: "fx-list", role: "listbox", "aria-label": "Formulas" }), seg = h("div", { cls: "seg", role: "group", "aria-label": "Library" });
     const q = h("input", { type: "search", placeholder: "Search formulas", "aria-label": "Search formulas" });
     const draw = () => {
-      fill(seg, LIBRARIES.map((l) => h("button", { type: "button", "aria-pressed": String(l === state.lib), onclick: () => { state.lib = S.page.lastLibrary = l; draw(); q.focus(); } }, `${l} ${S.formulas.filter((f) => library(f) === l && oneStream(f) && P_.fits(f)).length}`)));
+      fill(seg, LIBRARIES.map((l) => h("button", { type: "button", "aria-pressed": String(l === state.lib), onclick: () => { state.lib = S.page.lastLibrary = l; draw(); q.focus(); } }, `${l} ${S.formulas.filter((f) => library(f) === l && drawable(f) && P_.fits(f)).length}`)));
       const kind = state.stream ? S.tagByName[state.stream].kind : "num";
-      const pool = S.formulas.filter((f) => library(f) === state.lib && oneStream(f) && P_.fits(f) && accepts(f, kind) && matches(state.q, [f.id, f.name, f.description, f.formula, f.category].join(" ")));
+      const pool = S.formulas.filter((f) => library(f) === state.lib && drawable(f) && P_.fits(f) && accepts(f, kind) && matches(state.q, [f.id, f.name, f.description, f.formula, f.category].join(" ")));
       const used = new Set(), take = (fs) => fs.filter((f) => f && pool.includes(f) && !used.has(f.id) && used.add(f.id));
       const sections = [["Favorites", take(S.fav.map(formula))], ["Recently used", take(S.recent.slice(0, 5).map(formula))], ...[...new Set(pool.map((f) => f.category))].map((c) => [c, take(pool.filter((f) => f.category === c))])].filter(([, fs]) => fs.length);
       const empty = { Default: "No formula matches that search.", Beta: contract2() ? "No Beta formula matches that search." : "The Beta formulas come with the backend update, which is not on this server yet.", Mine: "Nothing here yet. Build a formula in the Builder and save it to your library." };
@@ -396,8 +404,12 @@
     await Promise.all([runAll(), preload().then(() => { if (S.well === well) { WB.draw(); render(); } }), S.signals ? null : loadSignals().then(() => WB.draw())]);
     render();
   });
+  const keepKnown = () => { S.applied = S.applied.filter((a) => a && a.fid && S.tagByName[a.stream] && (!a.second || S.tagByName[a.second])).map((a) => ({ params: {}, windows: {}, ...a })); };
+  const forgetStream = (name) => { S.applied = S.applied.filter((a) => a.stream !== name && a.second !== name); delete S.series[key(name)]; S.hiddenAuto = S.hiddenAuto.filter((k) => k !== key(name)); WB.dropEmptyAxes(); };
+  /** Brings a stream's row into view, and puts the keyboard on its formula button. */
+  const showStream = (name) => { if (view.q) { view.q = ""; $("streams").querySelector(".streams-head input[type=search]").value = ""; } S.streamsOpen = true; render(true); const el = $("streams-list").querySelector(`[data-focus="f:${CSS.escape(name)}"]`); if (el) { el.closest(".stream").scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); } };
   hooks.enter.push(() => {
-    S.applied = S.applied.filter((a) => a && a.fid && S.tagByName[a.stream]).map((a) => ({ params: {}, windows: {}, ...a }));
+    keepKnown();
     fill($("streams"), h("div", { cls: "seg mode-switch", id: "mode-switch", role: "group", "aria-label": "Kind of stream" }), h("div", { cls: "streams-head" }, h("input", { type: "search", placeholder: "Search streams", "aria-label": "Search streams", oninput: (e) => { view.q = e.target.value; render(); } }),
       h("label", { cls: "inline" }, h("input", { type: "checkbox", id: "chk-only-on", onchange: (e) => { view.onlyOn = e.target.checked; render(); } }), " Only what's on")), h("div", { id: "streams-list", cls: "streams-list" }));
     S.page.showMode();
@@ -406,10 +418,10 @@
   hooks.ran.push(refreshAll);
   hooks.draw.push(() => { S.page.renderKey && S.page.renderKey(); render(); });
   hooks.theme.push(() => { for (const d of done.values()) d.spans = null; signature = ""; render(); });
-  hooks.mode.push(() => { closeMenu(); view.open = null; signature = ""; S.applied = S.applied.filter((a) => a && a.fid && S.tagByName[a.stream]).map((a) => ({ params: {}, windows: {}, ...a })); });
+  hooks.mode.push(() => { closeMenu(); view.open = null; signature = ""; keepKnown(); });
   hooks.signedOut.push(() => closeMenu());
   $("btn-streams").addEventListener("click", () => { S.streamsOpen = !S.streamsOpen; render(true); WB.remember(); WB.sizePanels(); });
   $("btn-formulas").addEventListener("click", (e) => menu(e.currentTarget, null));
 
-  Object.assign(S.page, { formula, library, oneStream, contract2, titleOf, colorFor, isOn, setStream, apply, startCode, withStart, startsFromNormal: (f) => Boolean(FROM_NORMAL[f.id]), normalOf, openFormula: open, codeOf, runAll, renderStreams: render, spark, WORDS, wordAt, beta, blankWhy, shape, menu, closeMenu, done, bench: () => bench, GROUPS, SPANS });
+  Object.assign(S.page, { keepKnown, forgetStream, showStream, twoStream, drawable, formula, library, oneStream, contract2, titleOf, colorFor, isOn, setStream, apply, startCode, withStart, startsFromNormal: (f) => Boolean(FROM_NORMAL[f.id]), normalOf, openFormula: open, codeOf, runAll, renderStreams: render, spark, WORDS, wordAt, beta, blankWhy, shape, menu, closeMenu, done, bench: () => bench, GROUPS, SPANS });
 });

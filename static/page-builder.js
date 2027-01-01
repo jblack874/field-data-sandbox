@@ -6,7 +6,7 @@
   const SIGNS = { "-": "−", "*": "×", "/": "÷", ">=": "≥", "<=": "≤", "!=": "≠" };
   const MINE = "fds-mine";
   const blank = (stream = S.ref ? WB.home() : "TP") => ({ stream, name: "My formula", unit: "", main: "A", chains: { A: { src: { t: "x" }, steps: [] } } });
-  const B = { model: blank(), code: "", where: {}, byHand: null, kept: null, traces: {}, out: null, errors: [], editing: null, save: { description: "", high: "", low: "", misleads: "", history: "" }, undo: [], id: null };
+  const B = { model: blank(), code: "", where: {}, byHand: null, kept: null, traces: {}, out: null, errors: [], editing: null, save: { description: "", high: "", low: "", misleads: "", history: "" }, undo: [], id: null, stream: null };
   let editor = null, writing = false, timer = null, turn = 0, built = false, adder = null;
 
   const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -197,11 +197,11 @@
 
   function build() {
     built = true;
-    fill($("panel-builder"), h("div", { cls: "bar builder-head" }, h("h2", {}, "Formula builder"), h("button", { type: "button", cls: "secondary chip", id: "fb-undo", onclick: undo }, "Undo"), h("button", { type: "button", cls: "secondary chip", onclick: () => { remember(); B.model = blank(B.model.stream); B.id = null; B.byHand = null; B.kept = null; B.save = { description: "", high: "", low: "", misleads: "", history: "" }; fillSave(); write(); } }, "New"), h("button", { type: "button", cls: "icon", "aria-label": "Close the builder", onclick: () => showPanel(null) }, "×")),
+    fill($("panel-builder"), h("div", { cls: "bar builder-head" }, h("h2", {}, "Formula builder"), h("button", { type: "button", cls: "secondary chip", id: "fb-undo", onclick: undo }, "Undo"), h("button", { type: "button", cls: "secondary chip", onclick: () => { remember(); B.model = blank(B.model.stream); B.id = B.stream = null; B.byHand = null; B.kept = null; B.save = { description: "", high: "", low: "", misleads: "", history: "" }; fillSave(); write(); } }, "New"), h("button", { type: "button", cls: "icon", "aria-label": "Close the builder", onclick: () => showPanel(null) }, "×")),
       h("div", { cls: "bar" }, h("label", { cls: "inline grow" }, "Name ", h("input", { id: "fb-name", maxlength: 60, oninput: (e) => { B.model.name = e.target.value; clearTimeout(timer); timer = setTimeout(() => { if (!B.byHand) write(); }, 400); } })),
         h("label", { cls: "inline" }, "X is ", h("select", { id: "fb-stream", onchange: (e) => { const v = e.target.value; if (B.byHand) { remember(); setCode(B.code.replace(/^X\s*=.*$/m, `X = ${v}`)); B.model.stream = v; runSoon(0); } else change((M) => { M.stream = v; }); } }, S.ref.tags.map((t) => h("option", { value: t.names[0] }, t.title))))),
       h("p", { id: "fb-say", cls: "say", "aria-live": "polite" }), h("div", { id: "fb-hand" }), h("div", { id: "fb-chains" }),
-      h("div", { cls: "code-head" }, h("h3", {}, "The code it makes"), h("span", { cls: "note" }, "One line per step. Change either side and the other follows.")), h("div", { id: "fb-code" }), h("p", { id: "fb-error", cls: "step-error" }), h("p", { id: "fb-line", cls: "note one-line" }),
+      h("div", { cls: "code-head" }, h("h3", {}, "The code it makes"), h("span", { cls: "note" }, "One line per step. Change either side and the other follows.")), h("div", { id: "fb-code" }), h("p", { id: "fb-error", cls: "step-error" }), h("div", { id: "fb-stream-save", cls: "bar" }), h("p", { id: "fb-line", cls: "note one-line" }),
       h("details", { cls: "save", id: "fb-save" }, h("summary", {}, "Save to library"), h("form", { onsubmit: guard(saveMine) },
         [["description", "What it does, in one line", true], ["high", "What a high value means"], ["low", "What a low value means"], ["misleads", "When it misleads"], ["history", "History it needs"]].map(([k, label, must]) => h("label", { cls: "field" }, label, h("input", { id: `fb-${k}`, required: must, maxlength: 300, oninput: (e) => { B.save[k] = e.target.value; WB.remember(); } }))),
         h("label", { cls: "field" }, "Unit", h("input", { id: "fb-unit", maxlength: 20, oninput: (e) => { B.model.unit = e.target.value; clearTimeout(timer); timer = setTimeout(() => { if (!B.byHand) write(); }, 400); } })), h("div", { cls: "bar" }, h("button", { type: "submit" }, "Save to library"), h("span", { id: "fb-note", cls: "note" })))));
@@ -225,9 +225,17 @@
     fill(host, [M.main, ...list.filter((l) => l !== M.main).reverse()].map(chainCard));
     if (at >= 0) { const to = all()[at]; if (to) to.focus({ preventScroll: true }); }
     const loose = B.errors.filter((e) => !e.at); $("fb-error").textContent = loose.map((e) => `${e.line ? `Line ${e.line}: ` : ""}${e.message}`).join(" ");
+    fill($("fb-stream-save"), !P.canSave() ? "" : [
+      B.stream ? h("button", { type: "button", onclick: guard(async () => { ready4save(); await P.changeStream(B.stream, B.code); }) }, `Save changes to ${B.stream}`) : "",
+      h("button", { type: "button", cls: "secondary chip", onclick: guard(async () => { ready4save(); const made = await P.saveCode(B.code, `${M.stream} ${M.name}`); if (made) { B.stream = made; render(); } }) }, B.stream ? "Save as a new stream" : "Save as stream")]);
     let one = ""; try { one = B.byHand ? "" : L.toFormula(M, S.fnByName); } catch { one = ""; }
     fill($("fb-line"), one && M.chains[M.main].steps.length ? ["On one line: ", h("code", {}, one)] : "");
     $("fb-note").textContent = P.contract2() ? "" : "This server cannot store formulas yet, so it is kept in this browser and moves to the server once it can.";
+  }
+
+  function ready4save() {
+    if (B.errors.length) throw new Error("Fix the step marked in red first.");
+    if (!B.byHand && !B.model.chains[B.model.main].steps.length) throw new Error("Add at least one step first.");
   }
 
   // ---------------------------------------------------------------- Mine
@@ -265,13 +273,15 @@
     WB.banner(`Saved ${name} to Mine. It is now in the ƒ list of every stream.`); setTimeout(() => { if ($("banner").textContent.startsWith(`Saved ${name}`)) WB.banner(""); }, 6000);
   }
   function load(text, f, options) {
-    remember(); B.byHand = null; B.kept = null;
+    remember(); B.byHand = null; B.kept = null; B.stream = options.edit || null;
+    for (const [label, v] of Object.entries(options.params || {})) text = text.replace(/parameter\("([^"]+)",\s*(-?[\d.]+(?:e-?\d+)?)/gi, (all, l) => (l === label ? `parameter("${l}", ${v}` : all)); // the builder runs the code alone, so edited limits go into it
     try { B.model = L.toModel(text, S.fnByName, (n) => Boolean(S.tagByName[n]), options); if (f) { B.model.name = f.name; B.model.unit = f.unit || ""; } } catch (e) { if (!(e instanceof L.CannotShow)) throw e; B.byHand = e.message; B.model = { ...blank(options.stream), name: f ? f.name : "My formula" }; B.code = text; }
     const tip = (f && f.tip) || {}; B.save = { description: f ? f.description : "", high: tip.high || "", low: tip.low || "", misleads: tip.misleads || "", history: tip.history || "" };
     showPanel("builder"); fillSave(); if (B.byHand) { setCode(text); render(); runSoon(0); } else write();
   }
   P.openInBuilder = (item) => { const f = P.formula(item.fid); B.id = f.library === "Mine" ? f.id : null; load(P.codeOf(item), f, { params: item.params || {}, stream: item.stream }); };
   P.editMine = (f) => { B.id = f.id; load(P.codeOf({ fid: f.id, stream: S.tagByName[f.stream] ? f.stream : WB.home(), windows: {} }), f, { params: {}, stream: S.tagByName[f.stream] ? f.stream : WB.home() }); };
+  P.editStream = (t) => { const first = [...(t.uses || []), ...(t.inputs || [])].find((n) => S.tagByName[n]) || WB.home(); B.id = null; load(t.source, null, { params: t.params || {}, stream: first, edit: t.names[0] }); };
   P.deleteMine = async (f) => {
     const n = S.applied.filter((a) => a.fid === f.id).length; if (!(await WB.confirmBox(`Delete ${f.name}?`, n ? `It is on ${n} stream${n > 1 ? "s" : ""} now and will be taken off.` : "It is removed from your library."))) return false;
     if (f.local) keep(local().filter((x) => x.id !== f.id)); else await api(`/sandbox/formulas/${encodeURIComponent(f.id)}`, { method: "DELETE" });
@@ -280,8 +290,8 @@
 
   // ---------------------------------------------------------------- start
 
-  hooks.save.push(() => ({ builder: { model: B.model, byHand: B.byHand, code: B.code, kept: B.kept, save: B.save, id: B.id } }));
-  hooks.recall.push((old) => { const b = old.builder; Object.assign(B, { model: blank(), byHand: null, code: "", kept: null, save: { description: "", high: "", low: "", misleads: "", history: "" }, id: null, undo: [], out: null, traces: {}, errors: [], where: {}, stale: true }); if (built) fillSave(); if (b && b.model && b.model.chains && b.model.chains[b.model.main] && S.tagByName[b.model.stream]) Object.assign(B, { model: b.model, byHand: b.byHand || null, code: b.code || "", kept: b.kept || null, save: { ...B.save, ...b.save }, id: b.id || null }); if (built) fillSave(); });
+  hooks.save.push(() => ({ builder: { model: B.model, byHand: B.byHand, code: B.code, kept: B.kept, save: B.save, id: B.id, stream: B.stream } }));
+  hooks.recall.push((old) => { const b = old.builder; Object.assign(B, { model: blank(), byHand: null, code: "", kept: null, save: { description: "", high: "", low: "", misleads: "", history: "" }, id: null, stream: null, undo: [], out: null, traces: {}, errors: [], where: {}, stale: true }); if (built) fillSave(); if (b && b.model && b.model.chains && b.model.chains[b.model.main] && S.tagByName[b.model.stream]) Object.assign(B, { model: b.model, byHand: b.byHand || null, code: b.code || "", kept: b.kept || null, save: { ...B.save, ...b.save }, id: b.id || null, stream: S.tagByName[b.stream] ? b.stream : null }); if (built) fillSave(); });
   let ready = false;
   hooks.enter.push(() => { guard(loadMine)().then(() => { WB.rebuildLibrary(); if (S.result) P.runAll(); }); });
   hooks.ran.push(() => { if (!ready) { ready = true; showPanel(S.panel); if (!catchUp() && isOpen() && !B.byHand) write(); } else if (!catchUp() && isOpen()) runSoon(0); });

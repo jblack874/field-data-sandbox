@@ -41,7 +41,21 @@ A compressor trip is not counted as expected. The 7-day sample has no gaps. The 
 
 **Distance on a stock:** it suits streams with a set point. A stock that keeps climbing can read high for months.
 
-Hidden here because they need field tags: Pair Divergence, Breadth, All wells, and every formula that takes more than one stream.
+Hidden here because they need field tags: Pair Divergence, Breadth and All wells.
+
+## Save a result as a stream, and use two streams at once
+
+1. Under **Beta test bench**, press **ƒ** on **BT_SLUG_TP** and pick **Leftover** under **Beta**. It needs two streams, so the page asks for the second one. Pick **BT_SLUG_CP**.
+2. You now see only the part of the tubing move that casing does not explain. The 11 psi drop on 5 December was hidden in the slugging before.
+3. Press **⚙** on Leftover, then **Save as stream**, and call it `SLUG_LEFT`. It appears under **Calculated** and is switched on.
+4. Press **ƒ** on **SLUG_LEFT** and add **Pseudo-RSI**. You can save that too, and keep building.
+
+Finance works the same way. Try Leftover on **XOM** with **SPY**.
+
+- **Hover** a calculated stream to see its measured inputs, the calculated streams it uses, and its code.
+- **Edit** opens its code in the builder. **Save changes** updates everything built on it.
+- **Delete** is refused while another stream or a saved calculation uses it. The message names which.
+- The four built-in ones cannot be edited or deleted. Each side lists only its own, but a name can be used only once across both.
 
 ## Tutorial 2: your first pressure differential and state alarm, in code
 
