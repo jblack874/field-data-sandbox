@@ -25,13 +25,13 @@ Last tested version: commit `6802b6e`. It passed 764 tests on Python 3.14 and 24
 | Works | Not done yet |
 |---|---|
 | Any of 508 streams on one chart, with a formula put on it from a menu | The page does not show the live worker's readings. **Play as live** replays the history file |
-| Building, saving and editing your own formulas | The live worker does not run the Attention Alarm yet. It has two simple fixed-limit rules |
+| Building, saving and editing your own formulas. The [live worker](live/README.md#b33-attention-alarm) records B33 alongside the two fixed-limit rules | Showing the worker’s B33 state on the page |
 | A tooltip on every formula, with its code in four forms | A full nine-hour night on Windows |
 | History in SQLite, and a synthetic live feed every 2 to 30 seconds | Texts, hosting and real data |
 
 **Known weak spot.** The Attention Alarm misses faults on streams that swing with the time of day, such as coolant temperature. Comparing each reading with the same hour on earlier days is the next thing to try.
 
-**Next, in order:** show the live readings on the page, run the Attention Alarm in the live worker, fix the daily swing, then the nine-hour run.
+**Next, in order:** show the live readings and Attention Alarm on the page, fix the daily swing, then the nine-hour run.
 
 ## Two formula libraries
 
