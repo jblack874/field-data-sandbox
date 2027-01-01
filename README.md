@@ -24,7 +24,7 @@ Last tested version: `main` after pull requests #9, #10 and #11. It passed 828 t
 
 | Works | Not done yet |
 |---|---|
-| Any of 508 field streams or 6 stocks on one chart, with a formula put on it from a menu | The page does not show the live worker's readings. **Play as live** replays the history file |
+| Any of 508 field streams or 6 stocks on one chart, with a formula put on it from a menu | Formulas do not run on live readings on the page yet. **Live now** shows the readings |
 | [Calculated streams](#calculated-streams): a saved result that a second formula can run on, up to 12 deep. **Save as stream** is under ⚙ on any formula, and in the builder | A full nine-hour night on Windows with the alarm warmed up |
 | Building, saving and editing your own formulas, each with a tooltip and its code in four forms. Formulas on two streams ask for the second one | Texts, hosting and real field data |
 | A synthetic live feed every 2 to 30 seconds. The [live worker](live/README.md#b33-attention-alarm) records the Attention Alarm | |
@@ -34,7 +34,7 @@ Last tested version: `main` after pull requests #9, #10 and #11. It passed 828 t
 - The Attention Alarm misses faults on streams that swing with the time of day, such as coolant temperature.
 - The 25 synthetic wells were generated one stream at a time, so partial derivatives between their streams read as noise. Use `BT_SLUG_TP`, `BT_SLUG_CP` and `BT_SLUG_Q`, or the stocks.
 
-**Next, in order:** real cases on wells and stocks, tune the alerts in standard deviations per stream, a 24-hour live run, then decide on paid hosting.
+**Next, in order:** real cases on wells and stocks, formula results on live readings, tune the alerts in standard deviations per stream, a 24-hour live run, then decide on paid hosting.
 
 ## Two formula libraries
 
@@ -89,7 +89,7 @@ Only the code is stored, so a stream follows the well on screen, and changing on
 |---|---|
 | Page: stream switches, a formula dropdown on each stream, a formula builder in a side panel | Works |
 | Beta library with code cards, test streams with known shapes, tables and queries | Works on synthetic data |
-| Live synthetic data every 2 to 30 seconds | The server makes it. The page does not show it yet |
+| Live synthetic data every 2 to 30 seconds | **Live now** in the Workbench draws it as it arrives |
 | Alarms that send a text | Planned |
 | Public hosting | Planned |
 | Paid data connections | Planned |
@@ -139,7 +139,7 @@ Write a calculation in the browser, see it drawn with the measurements it uses, 
 | Dashboard | Works. Alerts appear once a detector run is in `results/` |
 | Workbench | Works: calculations, 200 formulas, states on the chart, alarms, replay, compare, revisions |
 | Beta momentum library | Works on synthetic data. Accuracy not claimed |
-| Live synthetic feed and overnight run | Works in short runs on the server. Not shown on the page, and nine hours on Windows not run yet |
+| Live synthetic feed and overnight run | Works in short runs, and shows under **Live now**. Nine hours on Windows not run yet |
 | Texts, hosting, TimescaleDB, Redis, Redpanda | Planned or untested drafts |
 | Synthetic data | Works |
 | Baseline detector and engine adapter | Works on data the puller has stored |

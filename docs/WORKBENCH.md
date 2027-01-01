@@ -57,6 +57,15 @@ Finance works the same way. Try Leftover on **XOM** with **SPY**.
 - **Delete** is refused while another stream or a saved calculation uses it. The message names which.
 - The four built-in ones cannot be edited or deleted. Each side lists only its own, but a name can be used only once across both.
 
+## Live now
+
+1. Start the full Beta with `.\.venv\Scripts\python.exe -X utf8 start_beta.py` and open the address it prints.
+2. Switch on a few streams, then press **Live now** beside **History**.
+3. Each reading lands when the worker makes it: every 2, 5 or 30 seconds, depending on the stream. Hover to see each stream's own last reading and its time.
+4. Pick how much to keep in view, from 2 minutes to 1 hour. **Hold the picture** stops it moving while readings keep arriving. **Catch up** goes back to now.
+
+**Live now** and **Replay** are different. Replay steps through the history file, 15 minutes at a time. Live now shows only what the worker is making, in your laptop's own time. Formulas and calculated streams stay under **History** until the server sends their results on live readings.
+
 ## Tutorial 2: your first pressure differential and state alarm, in code
 
 On the 7-day sample data.
@@ -88,7 +97,7 @@ On the 7-day sample data.
 7. Add an alarm: `alarm(name="Pressure differential", when=S == "CRITICAL", acknowledge=True)`. It appears under **Alarms**. Click one to zoom to it.
 8. Give the calculation a name and press **Save**. Change `enter=5` to `enter=8`, then open **Compare** and pick revision 1 to see exactly where the two disagree.
 9. Put the first line back to `DP = TP - CP`, open **All wells** and run it. `TP` and `CP` switch to each well's own equipment. Click a row to open that well.
-10. Press **Play as live** to replay the history. Nothing after the replay time is shown.
+10. Press **Replay** to step through the history. Nothing after the replay time is shown.
 
 The starter calculation has a third level between the two: WARNING at 4 SD, clearing at 2.5. The limit boxes below its code also show what each limit is worth in psi on the well you have open.
 
@@ -159,7 +168,8 @@ The full request is in [ENGINEERING_WORKBENCH_DIRECTIVE.txt](ENGINEERING_WORKBEN
 | State background, ribbons, limits, markers, badge, colored line, reasons | Built | Browser run |
 | Axes with lane, side, range, log, flip, name | Built. Two units to a lane, then a new lane opens | Browser tests |
 | Streams list, formula dropdown, builder, cards, Learn | Built | Browser tests |
-| Live feed, service strip, Beta library, test bench streams | **Page side only.** Tested against a stand-in, never against the real backend | Browser tests with a stand-in |
+| Live now | **Works** on the real local worker, in short runs on Linux | Browser tests with the real worker |
+| Replay feed, service strip, Beta library, test bench streams | **Works** on the real backend | Browser tests |
 | Replay, compare, all wells, alarms, layouts, CSV, revisions, export and import | Built | Tests and browser run |
 | Python client | Built | Test |
 | Development, Beta and Production stages with promotion and rollback | **Not built.** Loading and saving an old revision is the only rollback | |

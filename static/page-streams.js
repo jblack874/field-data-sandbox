@@ -295,7 +295,7 @@
     const name = x.names[0], on = isOn(name), raw = S.raw[name], word = wordAt(name, t), color = on ? colorFor(name) : WB.css("--muted"), mine = S.applied.filter((a) => a.stream === name);
     let latest = null, at = -1; if (raw) for (let i = n - 1; i >= 0; i--) if (raw.values[i] !== null) { latest = raw.values[i]; at = i; break; }
     const old = at >= 0 && at < n - 1, text = !raw ? "…" : at < 0 ? "no readings" : typeof latest === "number" ? num(latest) : typeof latest === "boolean" ? (latest ? "On" : "Off") : String(latest).replace(/_/g, " ").toLowerCase();
-    return [h("div", { cls: `stream${on ? " on" : ""}` },
+    return [h("div", { cls: `stream${on ? " on" : ""}${x.type === "CALC" ? " calc-row" : ""}` },
       toggle(on, `Draw ${x.title}`, color, guard(() => setStream(name, !on)), `s:${name}`),
       h("span", { cls: "name", "data-tip": `stream:${name}`, tabindex: 0, "data-focus": `n:${name}` }, x.title),
       raw ? spark(raw.values.slice(Math.max(0, n - 96), n), color, 40, 18) : h("span", {}),

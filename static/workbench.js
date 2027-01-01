@@ -491,6 +491,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   }
 
   function draw() {
+    if (S.live) { S.page.drawNow(); return; } // the live chart is on screen instead
     if (!S.result || !S.view || !chart) return; // a resize can ask for a drawing while the first data is still loading
     const R = calcView(), t0 = R.start, keys = drawn();
     const muted = css("--muted"), line = css("--line"), text = css("--text"), panel = css("--panel"), accent = css("--accent");
@@ -654,9 +655,9 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     const on = S.cut !== null, slider = $("replay-at"), mode = $("mode");
     slider.max = S.result.count; slider.value = S.cut ?? S.result.count; slider.disabled = !on;
     for (const id of ["btn-back", "btn-next", "btn-stop"]) $(id).disabled = !on;
-    mode.textContent = !on ? "HISTORICAL" : S.playing ? (finance() ? "REPLAYING" : "SIMULATED LIVE") : "PAUSED"; $("sel-speed").disabled = S.playing === "feed";
+    mode.textContent = !on ? "HISTORICAL" : S.playing ? "REPLAY" : "PAUSED"; $("sel-speed").disabled = S.playing === "feed";
     mode.className = `mode${!on ? "" : S.playing ? " live" : " paused"}`;
-    $("btn-play").textContent = S.playing ? "Pause" : on ? "Resume" : finance() ? "Replay" : "Play as live";
+    $("btn-play").textContent = S.playing ? "Pause" : on ? "Resume" : "Replay";
     $("replay-time").textContent = on ? when(cutTime() - STEP) : "";
   }
   function moveReplay(to) {
