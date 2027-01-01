@@ -519,3 +519,30 @@ FUNCTIONS.update({
     "cusum": cusum, "trend_window": trend_window, "new_extreme": new_extreme,
     "noise_change": noise_change, "breadth": breadth, "log10": each(math.log10),
 })
+
+
+# The locked alarm, from sorted lists of earlier readings.
+def earlier_points(y, i, steps, needed, shares):
+    past = sorted(v for v in y[max(0, i - steps):i] if v is not None)
+    return [quantile(past, q) for q in shares] if len(past) >= needed else None
+
+
+def distance(x, window="7d"):
+    steps, out = size(window), []
+    for i, v in enumerate(x):
+        past, hour = earlier_points(x, i, steps, max(20, math.ceil(steps / 2)), (0.16, 0.5, 0.84)), [a for a in x[max(0, i - 3):i + 1] if a is not None]
+        wander = (past[2] - past[0]) / 2 if past else 0
+        out.append(None if v is None or len(hour) < 3 or wander <= 1e-12 else (st.fmean(hour) - past[1]) / wander)
+    return out
+
+
+def beyond_usual(y, window="30d"):
+    steps, out = size(window), []
+    for i, v in enumerate(y):
+        past = None if v is None else earlier_points(y, i, steps, max(20, math.ceil(steps / 4)), (0.05, 0.5, 0.95))
+        side = (past[2] - past[1] if v >= past[1] else past[1] - past[0]) if past else 0
+        out.append((v - past[1]) / side if side > 1e-12 else None)
+    return out
+
+
+FUNCTIONS |= {"distance": distance, "beyond_usual": beyond_usual}

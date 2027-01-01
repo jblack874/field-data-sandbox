@@ -84,7 +84,7 @@ The page must work against today's `main`. A missing field hides that one detail
 
 - A gap exactly at the brief limit is NO_SIGNAL. For the default, that is the third missing 15-minute slot. The timer gap policy defaults to pause. Select `gaps="restart"` for the older behavior.
 - GET /sandbox/workbench includes 14 more tags. They share TST device 90001. Keep the bench group separate in the selector. Do not hard-code the number of rows.
-- B18 remains unassigned for Joe. The two multi-stream entries B28 and B29 open in preview using the shipped code, alongside 27 single-stream Beta entries. A blank rank during warm-up is expected.
+- B18 remains unassigned for Joe. The two multi-stream entries B28 and B29 open in preview using the shipped code, alongside 30 single-stream Beta entries. A blank rank during warm-up is expected.
 - GET /sandbox/stream keeps the original historical replay by default. With `mode=worker`, it reads live observations from the local worker. The hello event gives a base clock of 1,000 ms. A name absent from an event is not due at that instant. A key with explicit null was due and has no reading. The Last-Event-ID is an exclusive cursor. Without it, a new worker connection starts with the most recent ten seconds. The worker supplies the clock, so speed applies only to replay.
 - Health reports the local Worker, API, SQLite and Replay. Redpanda and Redis remain drafts. The live store is distinct from the loaded history. Catalog queries and attention refer to history.
 - GET /sandbox/queries wraps its list in queries. POST /sandbox/queries/{name} accepts named values directly or wrapped in params, and returns name, rows and count. GET /sandbox/attention returns assets and count.

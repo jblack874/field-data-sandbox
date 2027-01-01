@@ -1,4 +1,4 @@
-"""Compare 29 outputs with one another, using only reproducible synthetic measurements."""
+"""Compare 32 outputs with one another, using only reproducible synthetic measurements."""
 from pathlib import Path
 import json
 import numpy as np
@@ -53,8 +53,8 @@ def rank(rows, failures, probes):
        ("Check data first",["B10","B27"],"A flat or newly noisy source changes how much to trust the rest."),
        ("Understand the direction",["B04","B05","B03","B07","B23","B24","B20"],"Read the band and speed together. Use a slope or rank trend to check the direction over more than one reading."),
        ("Review a turn",["B13","B14","B16","B15","B09"],"Recovery share and elapsed time describe different parts of one event. Drift needs repeated completed recoveries."),
-       ("Prioritize a field review",["B08","B11","B28","B29","B30"],"Check the planned status before using attention. Surprise is exactly the log of rarity and adds no independent evidence."),
-       ("Inspect alternatives",["B01","B02","B06","B12","B17","B19","B21","B22","B25","B26"],"Fast and slow RSI underpin both delta and band. The product amplifies band, and both cumulative sums depend on move size.")]
+       ("Prioritize a field review",["B33","B31","B08","B11","B28","B29","B30"],"Attention Alarm is the rule in use, and B11 is the older one. Check the planned status before using attention. Surprise is exactly the log of rarity and adds no independent evidence."),
+       ("Inspect alternatives",["B01","B02","B32","B06","B12","B17","B19","B21","B22","B25","B26"],"Fast and slow RSI underpin both delta and band. The product amplifies band, and both cumulative sums depend on move size.")]
     assert {k for _,ids,_ in groups for k in ids}==set(probes)
     lines=["## Suggested order for a first review","","This order reflects the shape checks and the task each measure serves. It is not a ranking of field performance.",""]
     for title,keys,why in groups:

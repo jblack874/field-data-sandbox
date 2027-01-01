@@ -35,6 +35,10 @@ def connect(path: str | Path) -> sqlite3.Connection:
     db.execute("PRAGMA page_size=16384")
     db.executescript("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")
     db.executescript("PRAGMA synchronous=NORMAL; PRAGMA cache_size=-98304; PRAGMA temp_store=FILE;")
+    made = {r[1] for r in db.execute("PRAGMA table_info(beta_wide)")}
+    for key in EXTRA if made else []:  # a database from before the newest formulas gets their columns, still empty
+        if key not in made:
+            db.execute(f"ALTER TABLE beta_wide ADD COLUMN {key} REAL")
     db.executescript(Path(__file__).with_name("schema_sqlite.sql").read_text(encoding="utf-8"))
     if "needs_attention" not in {r[1] for r in db.execute("PRAGMA table_info(signal_state)")}:
         db.close()
@@ -238,16 +242,15 @@ def load(db: sqlite3.Connection, field: Field, only: set[str] | None = None) -> 
     return counts
 
 
+EXTRA = [f"B{i}" for i in range(12, 34) if i != 18]
+
+
 def write_extra(db,tag,opens,extra):
     empty = np.full(len(opens),np.nan)
-    keys = ('B12','B13','B14','B15','B16','B17','B19','B20','B21','B22','B23','B24','B25','B26','B27','B28','B29','B30')
-    fields = [extra.get(key, empty).tolist() for key in keys]
-    bind_columns(db, fields, opens[0], tag, """INSERT INTO beta_wide
-        (tag_id,bar_type,model_ver,close_ts,B12,B13,B14,B15,B16,B17,B19,B20,B21,B22,B23,B24,B25,B26,B27,B28,B29,B30)
-        SELECT tag_id,bar_type,:ver,close_ts,
-               beta_at(0,i), beta_at(1,i), beta_at(2,i), beta_at(3,i), beta_at(4,i), beta_at(5,i),
-               beta_at(6,i), beta_at(7,i), beta_at(8,i), beta_at(9,i), beta_at(10,i), beta_at(11,i),
-               beta_at(12,i), beta_at(13,i), beta_at(14,i), beta_at(15,i), beta_at(16,i), beta_at(17,i)
+    fields = [extra.get(key, empty).tolist() for key in EXTRA]
+    values = ", ".join(f"beta_at({k},i)" for k in range(len(EXTRA)))
+    bind_columns(db, fields, opens[0], tag, f"""INSERT INTO beta_wide (tag_id,bar_type,model_ver,close_ts,{",".join(EXTRA)})
+        SELECT tag_id,bar_type,:ver,close_ts,{values}
         FROM (SELECT tag_id,bar_type,close_ts,(open_ts - :start) / 900000 AS i
               FROM event_bar WHERE tag_id=:tag AND bar_type='TIME_15M')""")
 

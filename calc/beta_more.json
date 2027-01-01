@@ -316,5 +316,59 @@
       "misleads": "This is the same evidence as Band Rarity, so counting both gives it twice the weight.",
       "history": "1,440 valid band readings within 30 days"
     }
+  },
+  {
+    "id": "B31",
+    "name": "Distance",
+    "category": "Beta: momentum",
+    "formula": "distance(X, \"7d\")",
+    "unit": "",
+    "description": "How far the last hour sits from this asset's own 7-day normal, counted in its usual wander.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "Above 3: far above its own normal.",
+      "low": "Below -3: far below its own normal.",
+      "misleads": "Blind to a climb that rolls over, because the level still looks normal. A planned change reads the same as a fault.",
+      "history": "3.5 days"
+    }
+  },
+  {
+    "id": "B32",
+    "name": "Rolling Delta 14/96",
+    "category": "Beta: momentum",
+    "formula": "rolling_delta(X, 14, 96, 4)",
+    "unit": "",
+    "description": "Joe's rolling delta at the best of 36 settings tested: RSI 14 minus RSI 96, averaged over 4 readings. Kept to compare against the alarm.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "Above 20: recent moves are much more upward than the longer run.",
+      "low": "Below -20: recent moves are much more downward than the longer run.",
+      "misleads": "Weak on a slow slide, because both RSIs drift down together.",
+      "history": "1 day"
+    }
+  },
+  {
+    "id": "B33",
+    "name": "Attention Alarm",
+    "category": "Beta: momentum",
+    "formula": "hold_for((abs(beyond_usual(distance(X, \"7d\"), \"30d\")) >= H OR abs(beyond_usual(rsi(X, 21), \"30d\")) >= H) AND NOT is_frozen(X, \"3h\"), \"15m\")",
+    "unit": "",
+    "description": "True when Distance or the slow RSI goes well past this asset's own usual range for two readings in a row. Works up and down.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "True: look at this asset.",
+      "low": "False: nothing unusual for this asset.",
+      "misleads": "Says unusual, not wrong. It cannot tell a fault from a planned change, and a second slow slide soon after a first is often missed.",
+      "history": "11 days"
+    }
   }
 ]

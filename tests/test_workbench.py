@@ -146,7 +146,7 @@ def test_duplicate_late_and_odd_minute_readings(folder):
 # ---------------------------------------------------------------- every formula, against a second evaluator
 
 N = 760  # a little over 7 days, so QBASE has history
-LONG = {"B27": 2300, "B29": 2300, "B30": 2300, "B08": 2300, "B11": 2300, "028": 2300, "029": 2300, "040": 2300}  # these need weeks of history
+LONG = {"B33": 2300, "B31": 1100, "B27": 2300, "B29": 2300, "B30": 2300, "B08": 2300, "B11": 2300, "028": 2300, "029": 2300, "040": 2300}  # these need weeks of history
 
 
 def rough_field(N):

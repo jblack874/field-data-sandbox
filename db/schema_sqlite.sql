@@ -102,13 +102,14 @@ CREATE TABLE IF NOT EXISTS table_stats (
 -- lookup without storing the same keys once per indicator.
 CREATE TABLE IF NOT EXISTS beta_wide(
  tag_id INTEGER, bar_type TEXT, model_ver TEXT, close_ts INTEGER,
- B12 REAL, B13 REAL, B14 REAL, B15 REAL, B16 REAL, B17 REAL, B19 REAL, B20 REAL, B21 REAL, B22 REAL, B23 REAL, B24 REAL, B25 REAL, B26 REAL, B27 REAL, B28 REAL, B29 REAL, B30 REAL,
+ B12 REAL, B13 REAL, B14 REAL, B15 REAL, B16 REAL, B17 REAL, B19 REAL, B20 REAL, B21 REAL, B22 REAL, B23 REAL, B24 REAL, B25 REAL, B26 REAL, B27 REAL, B28 REAL, B29 REAL, B30 REAL, B31 REAL, B32 REAL, B33 REAL,
  PRIMARY KEY(tag_id,bar_type,model_ver,close_ts)
 ) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS beta_ids(formula_id TEXT PRIMARY KEY);
-INSERT OR IGNORE INTO beta_ids VALUES ('B12'), ('B13'), ('B14'), ('B15'), ('B16'), ('B17'), ('B19'), ('B20'), ('B21'), ('B22'), ('B23'), ('B24'), ('B25'), ('B26'), ('B27'), ('B28'), ('B29'), ('B30');
-CREATE VIEW IF NOT EXISTS beta_extra AS
+INSERT OR IGNORE INTO beta_ids VALUES ('B12'), ('B13'), ('B14'), ('B15'), ('B16'), ('B17'), ('B19'), ('B20'), ('B21'), ('B22'), ('B23'), ('B24'), ('B25'), ('B26'), ('B27'), ('B28'), ('B29'), ('B30'), ('B31'), ('B32'), ('B33');
+DROP VIEW IF EXISTS beta_extra;
+CREATE VIEW beta_extra AS
  SELECT s.tag_id,s.bar_type,s.model_ver,s.close_ts,i.formula_id,CASE i.formula_id
  WHEN 'B12' THEN s.B12
  WHEN 'B13' THEN s.B13
@@ -128,6 +129,9 @@ CREATE VIEW IF NOT EXISTS beta_extra AS
  WHEN 'B28' THEN s.B28
  WHEN 'B29' THEN s.B29
  WHEN 'B30' THEN s.B30
+ WHEN 'B31' THEN s.B31
+ WHEN 'B32' THEN s.B32
+ WHEN 'B33' THEN s.B33
  END AS value
  FROM beta_wide s JOIN beta_ids i ON 1=1;
 

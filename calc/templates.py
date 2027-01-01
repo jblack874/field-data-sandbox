@@ -22,6 +22,7 @@ BINDINGS = {
     "G": 'G = group("compressor")  # or "all", or well numbers such as group(1, 2, 3)',
 }
 OVERRIDES = {"B11": {"H": 'H = parameter("One in N readings", 500, min=20, max=2000)'},
+             "B33": {"H": 'H = parameter("Limit, in usual ranges", 1.8, min=1, max=5)'},
              "177": {"H": 'H = parameter("Largest hourly change", 15, unit="psi")'},
              "183": {}, "190": {"EPS": 'EPS = parameter("Tolerance", 0.01, min=0)'}}
 WORDS = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*\b")

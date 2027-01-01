@@ -35,7 +35,7 @@ class Fn:
     def as_dict(self) -> dict[str, Any]:
         return {"name": self.name, "syntax": self.syntax, "behavior": self.behavior, "description": self.description,
                 "example": self.example, "caution": self.caution, "returns": self.returns, "aliases": self.aliases,
-                "library": "Beta" if getattr(self.impl,"__module__","") in {"calc.beta", "calc.beta_more"} else "Default",
+                "library": "Beta" if getattr(self.impl,"__module__","") in {"calc.beta", "calc.beta_more", "calc.beta_attention"} else "Default",
                 "params": [{"name": p, "type": TYPE_TEXT[t], "kind": {"nums": "num", "anys": "any", "group": "any"}.get(t, t.rstrip("?")), "required": d is REQUIRED,
                             "default": None if d is REQUIRED else d} for p, t, d in self.params]}
 

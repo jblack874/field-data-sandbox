@@ -185,7 +185,7 @@
     "category": "Beta: momentum",
     "formula": "hold_for(rarity(resistance_band(X), \"30d\") >= H AND NOT is_frozen(X, \"3h\"), \"30m\")",
     "unit": "",
-    "description": "True when the move is rare for this asset, has lasted 30 minutes, and the sensor is alive.",
+    "description": "True when the move is rare for this asset, has lasted 30 minutes, and the sensor is alive. The older rule: Attention Alarm (B33) replaces it.",
     "preload": {
       "stream": "TP",
       "well": 3

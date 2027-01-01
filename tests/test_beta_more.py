@@ -150,3 +150,20 @@ def test_steady_ramp_and_known_pair_counts():
 def test_extra_arguments_checked(examples, bad):
     with pytest.raises(CalcError):
         evaluate(app.field, f'output("Check", {bad})', 3)
+
+
+def test_one_big_event_does_not_hide_the_next():
+    """The older rule ranks against 30 days, so a hard drop keeps later ones off the top of the list."""
+    from db.load import beta_results
+    caught = {"new": 0, "old": 0}
+    for seed in range(8):
+        rng = np.random.default_rng(seed)
+        noise, x = rng.normal(0, 1, 4200), np.zeros(4200)
+        for i in range(1, len(x)):
+            x[i] = 0.94 * x[i - 1] + noise[i]
+        fall = -2.0 * np.minimum(np.arange(1, 25), 8) * np.diff(x).std()
+        x[3000:3024] += fall      # ten days earlier
+        x[3960:3984] += fall
+        caught["new"] += (compute_extra({"TP": x}, "TP")["B33"][3960:3984] == 1).any()
+        caught["old"] += (beta_results(x)["needs_attention"][3960:3984] == 1).any()
+    assert caught["new"] == 8 and caught["old"] < 8

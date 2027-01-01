@@ -1,0 +1,12 @@
+{
+ "formula_id": "B32",
+ "sandbox": "X = TP\nROLLING_DELTA = rolling_delta(X, 14, 96, 4)\noutput(\"Rolling Delta 14/96\", ROLLING_DELTA)",
+ "python": "import numpy as np\nimport pandas as pd\n\n\ndef rsi(x, bars):\n    out, last, gap, seen, gain, loss = [], np.nan, 0, 0, 0.0, 0.0\n    for v in x:\n        if np.isnan(v):\n            gap += 1\n            out.append(np.nan)\n            continue\n        if gap > 16:                       # a gap over 4 hours starts again\n            last, seen, gain, loss = np.nan, 0, 0.0, 0.0\n        gap, now = 0, np.nan\n        if not np.isnan(last):\n            seen += 1\n            k, move = 1 / min(seen, bars), v - last\n            gain += k * (max(move, 0) - gain)\n            loss += k * (max(-move, 0) - loss)\n            if seen >= bars and gain + loss > 1e-12:\n                now = 100 * gain / (gain + loss)\n        last = v\n        out.append(now)\n    return pd.Series(out, index=x.index)\n\n\ndef rolling_delta(x: pd.Series) -> pd.Series:\n    gap = rsi(x, 14) - rsi(x, 96)\n    seen = x.dropna().index\n    runs = x.isna().rolling(17).sum().eq(17).cumsum()[seen]\n    smooth = gap[seen].groupby(runs).rolling(4).mean().droplevel(0)\n    return smooth.reindex(x.index)\n",
+ "python_note": "",
+ "endpoint": "import requests\n\nbase = \"http://127.0.0.1:8001\"\nlogin = {\"username\": \"demo\", \"password\": \"demo\", \"companyId\": \"000\"}\ntoken = requests.post(f\"{base}/zdapi/auth/login\", params=login).json()[\"token\"]\n\nreply = requests.post(\n    f\"{base}/sandbox/formulas/B32/apply\",\n    params={\"companyId\": \"000\"},\n    headers={\"Authorization\": f\"Bearer {token}\"},\n    json={\"stream\": \"TP\", \"well\": 3, \"params\": {}},\n).json()\nvalues = reply[\"outputs\"][0][\"values\"]           # one per 15 minutes, None when missing",
+ "sql": "-- Rolling Delta 14/96 beside the reading\nSELECT s.close_ts, b.close AS reading, b.reading_count, s.value AS rolling_delta_14_96\nFROM beta_extra AS s\nJOIN tag AS t ON t.tag_id = s.tag_id\nJOIN device AS d ON d.device_id = t.device_id\nJOIN event_bar AS b ON b.tag_id = s.tag_id AND b.bar_type = s.bar_type AND b.close_ts = s.close_ts\nWHERE d.well = :well AND t.short_name = :tag\n  AND s.bar_type = 'TIME_15M' AND s.model_ver = 'beta-1'\n  AND s.formula_id = 'B32'\n  AND s.close_ts BETWEEN :start AND :end\nORDER BY s.close_ts;",
+ "sql_params": {
+  "well": 3,
+  "tag": "TP"
+ }
+}

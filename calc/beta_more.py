@@ -284,6 +284,8 @@ def compute_extra(streams, stream, base=None, well_rarity=None):
            "B17": _macd(x, scale), "B19": windows["position"], "B20": windows["efficiency"],
            "B21": down, "B22": up, "B23": windows["slope"], "B24": windows["trend"],
            "B25": windows["bollinger"], "B26": _extreme(x), "B27": scale / _unit(x, 672), "B30": np.log10(rare)}
+    from calc.beta_attention import compute_attention
+    out |= compute_attention(x, base.get("rsi_slow"), base.get("is_frozen"))
     if stream == "TP":
         if "CP" in streams:
             out["B28"] = delta - _indicator("delta", finite(np.asarray(streams["CP"], dtype=float)))
