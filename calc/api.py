@@ -4,7 +4,7 @@ from __future__ import annotations
 import ast
 import re
 import time
-from typing import Annotated, Any, Callable
+from typing import Annotated, Any, Callable, Literal
 
 import numpy as np
 from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query
@@ -17,6 +17,7 @@ from calc.functions import REGISTRY
 from calc.storage import NameTaken, Storage
 from calc.templates import catalog
 from calc.library import mine
+from calc.market import TICKERS, MarketData, in_bars
 from calc.routes import example, mount, only
 from live.web import tag_names
 from calc.values import STEP, CalcError
@@ -31,6 +32,7 @@ class Code(BaseModel):
     params: Params
     name: str = Limit("draft", max_length=80)
     well: int = 1
+    market: Literal["hourly", "daily"] | None = None  # run on saved prices instead of a well
 
 
 class Moment(Code):
@@ -42,6 +44,7 @@ class Apply(BaseModel, extra="forbid", strict=True):
     stream: str = Limit(min_length=1, max_length=80, pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
     params: dict[str, FiniteFloat] = Limit(default_factory=dict, max_length=200)
     well: int = Limit(1, ge=1, le=25)
+    market: Literal["hourly", "daily"] | None = None
 
 
 class Tip(BaseModel, extra="forbid"):
@@ -114,6 +117,8 @@ def make_router(check: Callable[[str, str | None], str], field: Field, storage: 
     router = APIRouter(prefix="/sandbox", dependencies=[Depends(signed_in)])
 
     def run(code: Code, well: int | None = None, data: WellData | None = None) -> Runner:
+        if code.market and data is None:
+            data = MarketData(code.market)
         return evaluate(field, code.source, code.well if well is None else well, code.params, code.name, storage().saved_code, data)
 
     def found(calc_id: int, revision: int | None = None) -> dict[str, Any]:
@@ -167,12 +172,12 @@ def make_router(check: Callable[[str, str | None], str], field: Field, storage: 
         t = next((t for t in pack if t["id"] == formula_id), None)
         if t is None:
             raise HTTPException(404, "No formula with that id")
-        known = body.stream in field.names or body.stream in DERIVED
+        known = body.stream in TICKERS if body.market else body.stream in field.names or body.stream in DERIVED
         if not t["one_stream"] or not known:
             message = f"There is no stream called {body.stream}" if t["one_stream"] else f"{t['name']} needs more than one stream"
             return {"ok": False, "errors": [CalcError(message, None, "", "Binding").as_dict()], "stream": body.stream, "code": t["code"]}
         code = re.sub(r"(?m)^X = TP\b.*$", f"X = {body.stream}", t["code"])
-        result = preview(Code(source=code, params=body.params, name=t["name"], well=body.well))
+        result = preview(Code(source=code, params=body.params, name=t["name"], well=body.well, market=body.market))
         if result["ok"] and body.params.keys() - {p["label"] for p in result["parameters"]}:
             raise HTTPException(422, "Use the parameter labels shown by this formula.")
         return result | {"stream": body.stream, "code": code}
@@ -216,7 +221,7 @@ def make_router(check: Callable[[str, str | None], str], field: Field, storage: 
             done = run(code)
         except CalcError as error:
             return {"ok": False, "errors": [error.as_dict()]}
-        result = report(done)
+        result = in_bars(report(done)) if code.market else report(done)
         seen = storage().acknowledged()
         for a in result["alarms"]:
             a["acknowledged"] = seen.get(a["id"])
@@ -239,6 +244,8 @@ def make_router(check: Callable[[str, str | None], str], field: Field, storage: 
     @router.post("/calculations/fleet")
     def fleet(code: Code) -> dict[str, Any]:
         """The same code on every well. Names such as TP follow each well."""
+        if code.market:
+            raise HTTPException(422, "Prices have no wells to compare")
         rows, fixed = [], []
         for well in field.wells():
             row: dict[str, Any] = {"well": well, "name": field.devices[20000 + well]["name"].removesuffix(" POC")}
@@ -304,6 +311,10 @@ def make_router(check: Callable[[str, str | None], str], field: Field, storage: 
         except CalcError as error:
             if error.category == "Dependency":  # a loop would break every calculation in it
                 raise HTTPException(422, error.as_dict()) from None
+        try:  # code written on the Finance side uses tickers
+            run(Code(source=body.source, params=body.params, name=body.name, market="daily"))
+            return True
+        except CalcError:
             return False
 
     @router.get("/calculations")

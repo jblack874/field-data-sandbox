@@ -19,6 +19,6 @@ field-data-sandbox/
   tests/                 API, data, workbench and whole-chain tests
 ```
 
-Made on your computer, never committed or backed up: `data/`, `answer_key/`, `userdata/`, `store/`, `results/`, `wallet/`, `.env`, `.venv/`.
+Made on your computer, never committed or backed up: `data/`, `market_data/`, `answer_key/`, `userdata/`, `store/`, `results/`, `wallet/`, `.env`, `.venv/`.
 
 Keep `answer_key/` away from your engine until you score a run.

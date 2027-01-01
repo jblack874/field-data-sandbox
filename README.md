@@ -4,7 +4,7 @@
 
 It serves 90 days of made-up history for 25 wells through an API shaped like zdSCADA's three documented calls. On top of that sit a trend dashboard, a Workbench for writing calculations and alarm states, hidden faults, and a detector to test an engine against.
 
-All data is synthetic. This project is not affiliated with or connected to zdSCADA. Never put real company data or credentials in it.
+All field data is synthetic. The Finance streams use real prices that you save on your own computer. This project is not affiliated with or connected to zdSCADA. Never put real company data or credentials in it.
 
 ![Workbench](docs/images/workbench.png)
 
@@ -39,7 +39,7 @@ Last tested version: commit `6802b6e`. It passed 764 tests on Python 3.14 and 24
 |---|---|---|
 | What it holds | 200 engineering formulas: pressure, flow, compression, rod lift, statistics, data quality | Momentum formulas: how hard a stream is moving, and how unusual that is for that one asset |
 | State | **Works.** Press **ƒ** on any stream in the Workbench | **Works on synthetic data.** Same **ƒ** menu, **Beta** tab. 32 formulas, B18 is held open |
-| Rule | Changes only after review | Formulas get tested here first, and move to Default one at a time |
+| Rule | Changes only after review | Formulas get tested here first. **One moves to Default only after Joe has checked it on both an Operations stream and a Finance stream** |
 
 ### First Beta formulas
 
@@ -77,6 +77,22 @@ Each one opens in the same tooltip as the Default formulas and draws on a synthe
 The design is in the [next iteration plan](docs/NEXT_ITERATION_PLAN.md) (draft): [decisions](docs/NEXT_ITERATION_PLAN.md#1-decisions-to-make) · [library set](docs/NEXT_ITERATION_PLAN.md#8-library-set) · [build steps](docs/NEXT_ITERATION_PLAN.md#9-build-steps).
 
 There is no public site yet. It runs on your own computer.
+
+## Finance streams
+
+Switch the streams list from **Operations** to **Finance** to put the same formulas, chart and builder on real closing prices for NVDA, MSFT, AMZN, TSLA, XOM and SPY. Save the prices on your own computer first:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install yfinance==1.9.0
+.\.venv\Scripts\python.exe fetch_prices.py
+```
+
+- **What it saves:** hourly bars for about two years and daily bars since 2016, adjusted for splits and dividends, in `market_data/`. Git ignores that folder. Prices never go to GitHub.
+- **Run it again** to add new bars. Older bars are kept, and rescaled if a split or dividend has moved them.
+- **Bars, not days.** Closed hours are taken out, so one bar takes the place of one 15-minute step. A window written `"7d"` covers 672 bars, and the page shows it that way.
+- **Check by eye.** The script prints NVDA's move on 25 May 2023, 10 June 2024 and 27 January 2025 when it finishes.
+
+The data comes from Yahoo through yfinance and is for personal use. Nothing here is trading advice.
 
 ## Run it (Windows)
 1. Install Python 3.11 or later.
@@ -150,6 +166,7 @@ Tests: `.venv\Scripts\python -m pytest`
 | `answer_key/` | Fault labels, never served |
 | `client_example.py` | Smallest working API pull |
 | `make_sample.py`, `validate_data.py` | Sample data, data checks |
+| `fetch_prices.py`, `market_data/` | Saves prices for the Finance streams. The folder is never committed |
 | `gen_data.py` | 90 days of data with hidden faults |
 | `detectors/` | Baseline detector, settings and engine adapter |
 | `scoring/` | Scores runs against the hidden answer key |

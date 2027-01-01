@@ -31,6 +31,18 @@ Turn on **Learn** at the top right for short labels on the chart itself. Everyth
 
 A compressor trip is not counted as expected. The 7-day sample has no gaps. The 90-day data has some: with the default seed, open well 5 for a frozen Tubing Pressure and well 18 for a lost signal, and press **All**.
 
+## Finance: the same formulas on prices
+
+1. Save prices once with `fetch_prices.py` (see the README). Until then, Finance shows the command to run.
+2. Press **Finance** at the top of the streams list, and pick **Hourly** or **Daily** at the top of the page.
+3. Switch on **NVDA**, press **ƒ**, and under **Beta** add Fast RSI, Slow RSI, Distance and Attention Alarm.
+4. Windows are shown in bars. The axis, the hover box and the CSV show each bar's real New York date and time.
+5. Save a formula to **Mine** here and it is in the ƒ list on Operations too. Each side remembers its own streams, code and layout.
+
+**Distance on a stock:** it suits streams with a set point. A stock that keeps climbing can read high for months.
+
+Hidden here because they need field tags: Pair Divergence, Breadth, All wells, and every formula that takes more than one stream.
+
 ## Tutorial 2: your first pressure differential and state alarm, in code
 
 On the 7-day sample data.
