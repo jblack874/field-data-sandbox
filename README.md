@@ -14,13 +14,13 @@ All field data is synthetic. The Finance streams use real prices that you save o
 | Data streams, plus 17 test streams with known shapes | 508 |
 | Functions in the calculation language | 99 |
 | Ready-made formulas: Default 200, Beta 37 | 237 |
-| Automatic checks | 828 |
+| Automatic checks | 831 |
 
 **Jump to:** [Where it stands](#where-it-stands-1-january-2027) · [Run it](#run-it-windows) · [Default and Beta libraries](#two-formula-libraries) · [What's next](#whats-next) · [Workbench guide](docs/WORKBENCH.md) · [Status](#status) · [Back up and restore](#back-up-and-restore)
 
 ## Where it stands (1 January 2027)
 
-Last tested version: `main` after pull requests #9, #10 and #11. It passed 828 tests on Python 3.14, plus the browser tests, on Linux. Windows has run everything up to commit `6802b6e`.
+Last tested version: `main` after pull requests #12, #14 and #15. It passed 831 tests on Python 3.14 and 45 page tests, most of them in a real browser, on Linux. Windows has run everything up to #11, with real stock prices.
 
 | Works | Not done yet |
 |---|---|
@@ -31,6 +31,9 @@ Last tested version: `main` after pull requests #9, #10 and #11. It passed 828 t
 | Saved stock prices as [Finance streams](#finance-streams) | |
 
 **Known weak spots**
+- If the server restarts while you switch between Operations and Finance, the code panel can keep the other side's code. Reload the page, then press **New**. A fix is next.
+- **Add to code** on Finance writes `X = TP`. Change `TP` to a ticker.
+- Limits in standard deviations learn a lasting change as the new normal. A 15 psi drop that never comes back stays flagged for about a day.
 - The Attention Alarm misses faults on streams that swing with the time of day, such as coolant temperature.
 - The 25 synthetic wells were generated one stream at a time, so partial derivatives between their streams read as noise. Use `BT_SLUG_TP`, `BT_SLUG_CP` and `BT_SLUG_Q`, or the stocks.
 
