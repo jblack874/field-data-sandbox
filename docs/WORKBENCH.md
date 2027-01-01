@@ -46,8 +46,8 @@ On the 7-day sample data.
    ```
 4. Now turn the deviation into a state. These lines go at the end:
    ```
-   WATCH = hysteresis(DEV, enter=0.6, clear=0.4, enter_for="15m", clear_for="30m")
-   CRIT = hysteresis(DEV, enter=1.7, clear=1.2, enter_for="30m", clear_for="30m")
+   WATCH = hysteresis(DEV, enter=15, clear=10, enter_for="15m", clear_for="30m")
+   CRIT = hysteresis(DEV, enter=25, clear=15, enter_for="30m", clear_for="30m")
 
    S = state(name="Pressure state", rules=[
        ("UNKNOWN", NOT is_valid(DEV)),
@@ -58,14 +58,15 @@ On the 7-day sample data.
    output("State", S, type="state")
    overlay_state(S, style="background_and_ribbon")
    ```
-   The background and the ribbon under the chart now show the state. Dashed lines are the limits that turn a level on, dotted lines are the ones that turn it off.
-5. Move the pointer along the chart. The box shows every value, the state, how long it has lasted and the reason. Click to see each rule, its result and its timers.
-6. Add an alarm: `alarm(name="Pressure differential", when=S == "CRITICAL", acknowledge=True)`. It appears under **Alarms**. Click one to zoom to it.
-7. Give the calculation a name and press **Save**. Change `1.7` to `1.4`, then open **Compare** and pick revision 1 to see exactly where the two disagree.
-8. Open **All wells** and run it. `TP` and `CP` switch to each well's own equipment. Click a row to open that well.
-9. Press **Play as live** to replay the history. Nothing after the replay time is shown.
+   The background and the ribbon under the chart now show the state. The first 18 hours read UNKNOWN, because the 24-hour average needs that much history. The rest of the 7-day sample reads NORMAL: the 1-hour average never gets more than about 3 psi from the 24-hour one, and WATCH needs 15.
+5. To see every state, change the first line to `DP = BT_DOUBLE_DOWN`. This is a test bench stream that falls 24 psi, rests, and falls again. The state goes from NORMAL to WATCH to CRITICAL and back. Dashed lines are the limits that turn a level on, dotted lines are the ones that turn it off.
+6. Move the pointer along the chart. The box shows every value, the state, how long it has lasted and the reason. Click to see each rule, its result and its timers.
+7. Add an alarm: `alarm(name="Pressure differential", when=S == "CRITICAL", acknowledge=True)`. It appears under **Alarms**. Click one to zoom to it.
+8. Give the calculation a name and press **Save**. Change `enter=25` to `enter=20`, then open **Compare** and pick revision 1 to see exactly where the two disagree.
+9. Put the first line back to `DP = TP - CP`, open **All wells** and run it. `TP` and `CP` switch to each well's own equipment. Click a row to open that well.
+10. Press **Play as live** to replay the history. Nothing after the replay time is shown.
 
-On 90-day data from `gen_data.py` the pressures move more. Limits near 4 and 3 for WATCH and 12 and 8 for CRITICAL suit it better. `gen_data.py` replaces the files in `data/`.
+The starter calculation has a third level between the two: WARNING at 20 psi, clearing at 13. On 90-day data from `gen_data.py` the same limits stay NORMAL about 99% of the time and pick out the large moves. `gen_data.py` replaces the files in `data/`.
 
 ## The language
 

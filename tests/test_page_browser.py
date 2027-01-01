@@ -460,6 +460,26 @@ def test_a_layout_saved_before_lanes_gets_them(sites, visit):
     assert len(main) == 3 and max(main.count(g) for g in main) == 2
 
 
+def test_an_untouched_old_starter_gets_the_new_limits_and_edited_code_does_not(sites, visit):
+    page = visit(sites["today"])
+    page.wait_for_function("(JSON.parse(localStorage.getItem('fds-workbench')) || {}).source")
+    new = page.evaluate("JSON.parse(localStorage.getItem('fds-workbench')).source")
+    old = new
+    for name, was, now in (("Watch enter", "0.6", "15"), ("Watch clear", "0.4", "10"), ("Warning enter", "1.2", "20"), ("Warning clear", "0.8", "13"), ("Critical enter", "1.7", "25"), ("Critical clear", "1.2", "15")):
+        assert f'parameter("{name}", {now},' in new
+        old = old.replace(f'parameter("{name}", {now},', f'parameter("{name}", {was},')
+    lines = old.split("\n")
+    at = next(i for i, x in enumerate(lines) if x.startswith("# Limits you can"))
+    lines[at:at + 2] = ["# Limits you can also change below the editor. Demo values that suit the 7-day sample data."]
+    old = "\n".join(lines)
+    page.add_init_script("const o = sessionStorage.getItem('put'); if (o) { const s = JSON.parse(localStorage.getItem('fds-workbench')); s.source = o; localStorage.setItem('fds-workbench', JSON.stringify(s)); sessionStorage.removeItem('put'); }")
+    for put_back, expect in ((old, new), (old + "# mine\n", old + "# mine\n")):
+        page.evaluate("(x) => sessionStorage.setItem('put', x)", put_back)
+        page.reload()
+        page.wait_for_selector(".stream .spark path")
+        assert page.evaluate("document.querySelector('#editor .CodeMirror').CodeMirror.getValue()") == expect
+
+
 # ---------------------------------------------------------------- the agreed backend, by stand-in
 
 def test_default_beta_and_mine_stay_apart(sites, visit):

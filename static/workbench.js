@@ -17,13 +17,14 @@ DP_FAST = rolling_avg(DP, "1h")
 DP_SLOW = rolling_avg(DP, "24h")
 DP_DEVIATION = abs(DP_FAST - DP_SLOW)
 
-# Limits you can also change below the editor. Demo values that suit the 7-day sample data.
-WATCH_ENTER = parameter("Watch enter", 0.6, unit="psi")
-WATCH_CLEAR = parameter("Watch clear", 0.4, unit="psi")
-WARN_ENTER = parameter("Warning enter", 1.2, unit="psi")
-WARN_CLEAR = parameter("Warning clear", 0.8, unit="psi")
-CRIT_ENTER = parameter("Critical enter", 1.7, unit="psi")
-CRIT_CLEAR = parameter("Critical clear", 1.2, unit="psi")
+# Limits you can also change below the editor. The 7-day sample never reaches them.
+# To see every state, change the first line to DP = BT_DOUBLE_DOWN, a test bench stream that falls twice.
+WATCH_ENTER = parameter("Watch enter", 15, unit="psi")
+WATCH_CLEAR = parameter("Watch clear", 10, unit="psi")
+WARN_ENTER = parameter("Warning enter", 20, unit="psi")
+WARN_CLEAR = parameter("Warning clear", 13, unit="psi")
+CRIT_ENTER = parameter("Critical enter", 25, unit="psi")
+CRIT_CLEAR = parameter("Critical clear", 15, unit="psi")
 
 # Each level must hold before it turns on, and must drop below a lower limit before it turns off.
 WATCH_ON = hysteresis(DP_DEVIATION, enter=WATCH_ENTER, clear=WATCH_CLEAR, enter_for="15m", clear_for="30m")
@@ -47,6 +48,9 @@ output("Pressure state", PRESSURE_STATE, type="state")
 overlay_state(PRESSURE_STATE, style="background_and_ribbon")
 `;
 
+  /** The starter as it was before 1 January 2027. A browser still holding it untouched gets the new limits; edited code is left alone. */
+  const OLD_LIMITS = { "Watch enter": "0.6", "Watch clear": "0.4", "Warning enter": "1.2", "Warning clear": "0.8", "Critical enter": "1.7", "Critical clear": "1.2" };
+  const OLD_STARTER = STARTER.replace(/never reaches them\.\n#.*\n/, "\n").replace("The 7-day sample \n", "Demo values that suit the 7-day sample data.\n").replace(/parameter\("([^"]+)", \d+/g, (_, name) => `parameter("${name}", ${OLD_LIMITS[name]}`);
   const S = {
     token: null, company: "000", ref: null, functions: [], formulas: [], fnByName: {}, tagByName: {},
     well: 1, calc: null, savedSource: "", params: {}, result: null, resultCode: null, raw: {}, rawWell: null,
@@ -144,7 +148,11 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
       } catch { /* browser storage is a convenience only */ }
     }, 250);
   }
-  function recall() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
+  function recall() {
+    let old; try { old = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
+    if (old.source === OLD_STARTER && !old.calc) old.source = STARTER;
+    return old;
+  }
 
   const layoutBody = () => ({ axes: S.axes, series: S.series, hiddenAuto: S.hiddenAuto, stateLine: S.stateLine, showRibbon: S.showRibbon, applied: S.applied, calcOn: S.calcOn });
   function useLayout(body) {
@@ -531,7 +539,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
         const s = S.series[key], d = dataOf(key), axis = r.axes.find((a) => a.id === s.axis), yi = yIndex[`a${s.axis}`], color = colorOf(s), limits = key.startsWith("out:") ? lines.filter((t) => t.output === key.slice(4)) : [];
         addLine(key, labelOf(key), d.values, x, yi, color, { color: S.stateLine === key ? undefined : color, width: s.width, type: s.dash, opacity: s.opacity }, { step: s.step ? "end" : false,
           markLine: limits.length ? { silent: true, animation: false, symbol: "none", data: limits.sort((p, q) => p.value - q.value).map((t, k) => ({ yAxis: t.value, name: `${t.state} ${t.role}`, lineStyle: { color: t.color, type: t.role === "clear" ? "dotted" : "dashed", width: 1.3 },
-            label: { color: text, fontSize: 10, position: "insideStartTop", distance: [6 + (k % 4) * 124, 1], formatter: `${t.state} ${t.role} ${+t.value.toFixed(3)}${t.unit ? ` ${t.unit}` : ""}` } })) } : undefined });
+            label: { color: text, fontSize: 10, position: "insideStartTop", distance: [6 + (k % Math.min(4, Math.max(1, Math.floor(($("chart").clientWidth - 140) / 124)))) * 124, 1], formatter: `${t.state} ${t.role} ${+t.value.toFixed(3)}${t.unit ? ` ${t.unit}` : ""}` } })) } : undefined });
         // Readings outside a fixed axis range are marked at the edge instead of silently disappearing.
         if ((axis.min !== null || axis.max !== null) && !axis.log) {
           const marksAt = [[], []]; let count = 0;
