@@ -107,3 +107,11 @@ with requests.Session() as client:
                 print(line.decode())
                 break
 ```
+
+## Finance prices
+
+`GET /sandbox/market?interval=hourly` lists the stocks and the real New York time of every saved bar. `interval` is `hourly` or `daily`. With nothing saved, `saved` is false and `commands` holds what to run.
+
+`GET /sandbox/market/series?interval=daily&tags=NVDA,SPY` gives closes in consecutive slots, adjusted for splits and dividends. Slot `i` is `bars[i]` from the first call. The `start` and `step` only number the slots. They are not real times.
+
+`POST /sandbox/calculations/preview`, `/states/explain`, `/calculations/compare` and `/formulas/{id}/apply` take `"market": "hourly"` or `"daily"` to run on prices instead of a well. Results in hours or seconds come back in bars.

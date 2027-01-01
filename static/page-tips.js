@@ -1,7 +1,7 @@
 "use strict";
 /* The tooltip card, the key under the chart, and the Learn labels on the chart. */
 (window.FDS_PARTS = window.FDS_PARTS || []).push((WB) => {
-  const { S, $, h, fill, api, guard, num, when, STEP, hooks } = WB, P = S.page;
+  const { S, $, h, fill, api, guard, num, when, STEP, hooks, inBars, finance } = WB, P = S.page;
   let card = null, tipNow = "", waiting = "", anchor = null, pinned = false, opening = null, closing = null, turn = 0;
   const demos = new Map();
 
@@ -55,7 +55,7 @@
   });
   addEventListener("scroll", (e) => { if (card && !pinned && !card.contains(e.target) && performance.now() - (P.listDrawnAt || 0) > 120) P.hideTip(); }, true);
 
-  const part = (name, text) => (text ? [h("dt", {}, name), h("dd", {}, text)] : "");
+  const part = (name, text) => (text ? [h("dt", {}, name), h("dd", {}, typeof text === "string" ? inBars(text) : text)] : "");
 
   // ---------------------------------------------------------------- pictures
 
@@ -65,7 +65,7 @@
   }
   /** When the server sends no picture, run the real formula on the well being looked at and show its last 120 readings. */
   function demoOf(key, code, stream, holder) {
-    const show = (d) => { if (d && holder.isConnected) fill(holder, picture(d.input, d.output, WB.css("--accent"), `${P.titleOf(d.stream)}, well ${d.well}, last 120 readings`)); };
+    const show = (d) => { if (d && holder.isConnected) fill(holder, picture(d.input, d.output, WB.css("--accent"), finance() ? `${P.titleOf(d.stream)}, last 120 ${d.well} bars` : `${P.titleOf(d.stream)}, well ${d.well}, last 120 readings`)); };
     const k = `${key}|${S.well}`, had = demos.get(k); if (had) { queueMicrotask(() => show(had)); return; }
     const well = S.well;
     guard(async () => {
@@ -78,7 +78,8 @@
 
   function copyButton(text) { return h("button", { type: "button", cls: "secondary chip", onclick: async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; } catch { b.textContent = "Press Ctrl+C"; const r = document.createRange(); r.selectNodeContents(b.closest(".codes").querySelector("pre")); getSelection().removeAllRanges(); getSelection().addRange(r); } setTimeout(() => { b.textContent = "Copy"; }, 1500); } }, "Copy"); }
   function codeCard(f, stream) {
-    const c = f.code_card || {}, tabs = [["Formula", c.sandbox || P.codeOf({ fid: f.id, stream: stream || "TP", windows: {} })], ["Python", c.python], ["Endpoint", c.endpoint], ["SQL", c.sql]].filter(([, t]) => t);
+    const c = f.code_card || {}, tabs = [["Formula", c.sandbox || P.codeOf({ fid: f.id, stream: stream || WB.home(), windows: {} })], ["Python", c.python], ["Endpoint", c.endpoint], ["SQL", c.sql]].filter(([n, t]) => t && !(finance() && (n === "Endpoint" || n === "SQL"))); // those two are written for field tags
+    if (finance()) tabs[0][1] = P.codeOf({ fid: f.id, stream: stream || WB.home(), windows: {} });
     const box = h("div", { cls: "codes" });
     const draw = (now) => { const text = typeof now[1] === "string" ? now[1] : JSON.stringify(now[1], null, 2), params = now[0] === "SQL" && c.sql_params;
       fill(box, h("div", { cls: "tabs", role: "tablist" }, tabs.map((t) => h("button", { type: "button", role: "tab", "aria-selected": String(t === now), onclick: () => draw(t) }, t[0])), copyButton(text)), h("pre", { tabindex: 0 }, text),
@@ -93,25 +94,25 @@
     const [kind, a, b] = id.split(":");
     if (kind === "formula") {
       const f = P.formula(a); if (!f) return null;
-      const tip = f.tip || {}, windows = f.windows && f.windows.length ? `Looks back ${f.windows.join(", ")}.` : "", stream = b || (f.preload && f.preload.stream) || "TP";
+      const tip = f.tip || {}, windows = f.windows && f.windows.length ? `Looks back ${f.windows.map((w) => WB.span(w)).join(", ")}.` : "", stream = b || (!finance() && f.preload && f.preload.stream) || WB.home();
       const holder = h("div", { cls: "picture" }), code = h("div", {}), demo = f.demo;
       if (demo && demo.input) fill(holder, picture(demo.input, demo.output, WB.css("--accent"), "Made-up signal")); else if (P.oneStream(f)) demoOf(`f${f.id}${stream}${f.formula}`, P.codeOf({ fid: f.id, stream, windows: {} }), stream, holder);
-      return [h("h2", {}, f.name, " ", P.beta(f)), h("p", {}, f.description), holder,
-        h("dl", {}, part("High means", tip.high), part("Low means", tip.low), part("When it misleads", tip.misleads || (f.limitations || []).map((x) => x.replace(/^\w+: /, "")).join(" ")), part("History needed", tip.history || windows)),
+      return [h("h2", {}, f.name, " ", P.beta(f)), h("p", {}, inBars(f.description)), holder,
+        h("dl", {}, part("High means", tip.high), part("Low means", tip.low), part("When it misleads", tip.misleads || (f.limitations || []).map((x) => x.replace(/^\w+: /, "")).join(" ")), part("History needed", tip.history || windows), part("On prices", P.priceNote(f.functions || []))),
         h("button", { type: "button", cls: "secondary chip", "aria-expanded": "false", onclick: (e) => { const open = !code.firstChild; fill(code, open ? codeCard(f, stream) : ""); e.currentTarget.setAttribute("aria-expanded", String(open)); } }, "Code"), code];
     }
     if (kind === "fn") {
       const f = S.fnByName[a]; if (!f) return null;
-      const holder = h("div", { cls: "picture" }), used = (f.example.match(/\b[A-Z][A-Za-z]*\b/g) || []).find((n) => S.tagByName[n]), stream = used || "TP";
-      if (!/^(output|state|state_style|overlay_state|alarm|parameter|calc|group|tag)$/.test(f.name) && !/^group_/.test(f.name)) demoOf(`n${f.name}`, `X = TP\nY = CP\nEXAMPLE_RESULT = ${f.example}\noutput("after", EXAMPLE_RESULT)`, stream, holder);
-      return [h("h2", {}, h("code", {}, f.name), " ", f.library === "Beta" ? h("span", { cls: "beta" }, "Beta") : ""), h("p", {}, f.description), holder,
-        h("dl", {}, part("Write it", h("code", {}, f.syntax)), part("Example", h("code", {}, f.example)), part("Gives", f.returns), part("When it misleads", f.caution))];
+      const example = P.example(f.example), holder = h("div", { cls: "picture" }), used = (example.match(/\b[A-Z][A-Za-z]*\b/g) || []).find((n) => S.tagByName[n]), stream = used || WB.home();
+      if (!/^(output|state|state_style|overlay_state|alarm|parameter|calc|group|tag)$/.test(f.name) && !/^group_/.test(f.name)) demoOf(`n${f.name}`, `X = ${WB.home()}\nY = ${finance() ? S.ref.tags[1].names[0] : "CP"}\nEXAMPLE_RESULT = ${example}\noutput("after", EXAMPLE_RESULT)`, stream, holder);
+      return [h("h2", {}, h("code", {}, f.name), " ", f.library === "Beta" ? h("span", { cls: "beta" }, "Beta") : ""), h("p", {}, inBars(f.description)), holder,
+        h("dl", {}, part("Write it", h("code", {}, f.syntax)), part("Example", h("code", {}, example)), part("Gives", f.returns), part("When it misleads", f.caution), part("On prices", P.priceNote([f.name])))];
     }
-    if (kind === "signal") { const w = P.WORDS[a]; return w ? [h("h2", {}, h("span", { cls: `sig sig-${a}` }), " ", w[0]), h("p", {}, w[1])] : null; }
+    if (kind === "signal") { const w = P.WORDS[a]; return w ? [h("h2", {}, h("span", { cls: `sig sig-${a}` }), " ", w[0]), h("p", {}, inBars(w[1]))] : null; }
     if (kind === "stream") {
       const t = S.tagByName[a], raw = S.raw[a], made = P.bench()[a], word = P.wordAt(a, WB.cutTime() - STEP); if (!t) return null;
-      const w = S.ref.wells[S.well - 1], known = raw && raw.kind === "num" ? raw.values.filter((v) => v !== null) : [];
-      return [h("h2", {}, t.title), h("p", {}, `${t.unit || (t.kind === "bool" ? "True or false" : "Words")}, from device ${(w && w.devices[t.type]) || 90001}, tag ${t.field}. Called `, h("code", {}, a), " in formulas."),
+      const w = WB.thisWell(), known = raw && raw.kind === "num" ? raw.values.filter((v) => v !== null) : [];
+      return [h("h2", {}, t.title), t.type === "STK" ? h("p", {}, `${t.company}. Closing price in US dollars, adjusted for splits and dividends.${t.saved ? "" : " No prices are saved for it yet."}`) : h("p", {}, `${t.unit || (t.kind === "bool" ? "True or false" : "Words")}, from device ${(w && w.devices[t.type]) || 90001}, tag ${t.field}. Called `, h("code", {}, a), " in formulas."),
         made ? h("p", {}, made.shape || made.description || "") : "",
         h("dl", {}, part("Range in this file", known.length ? `${num(known.reduce((p, q) => Math.min(p, q)))} to ${num(known.reduce((p, q) => Math.max(p, q)), t.unit)}` : ""), part("Signal now", word ? `${P.WORDS[word][0]}. ${P.WORDS[word][1]}` : ""))];
     }

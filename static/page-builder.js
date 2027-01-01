@@ -5,7 +5,7 @@
   const OPS = { "-": "minus", "+": "plus", "*": "times", "/": "divided by", ">": "is above", ">=": "is at or above", "<": "is below", "<=": "is at or below", "==": "equals", "!=": "is not equal to", AND: "AND", OR: "OR", "**": "to the power", "%": "remainder after" };
   const SIGNS = { "-": "−", "*": "×", "/": "÷", ">=": "≥", "<=": "≤", "!=": "≠" };
   const MINE = "fds-mine";
-  const blank = (stream = "TP") => ({ stream, name: "My formula", unit: "", main: "A", chains: { A: { src: { t: "x" }, steps: [] } } });
+  const blank = (stream = S.ref ? WB.home() : "TP") => ({ stream, name: "My formula", unit: "", main: "A", chains: { A: { src: { t: "x" }, steps: [] } } });
   const B = { model: blank(), code: "", where: {}, byHand: null, kept: null, traces: {}, out: null, errors: [], editing: null, save: { description: "", high: "", low: "", misleads: "", history: "" }, undo: [], id: null };
   let editor = null, writing = false, timer = null, turn = 0, built = false, adder = null;
 
@@ -14,11 +14,13 @@
 
   // ---------------------------------------------------------------- panels
 
+  /** After Operations and Finance swap, the panel holds the other side's formula. */
+  function catchUp() { if (!B.stale || !isOpen()) return false; B.stale = false; if (B.byHand) { setCode(B.code); render(); runSoon(0); } else write(); return true; }
   function showPanel(name) {
     S.panel = name; const app = $("app");
     app.classList.toggle("no-panel", !name); $("panel-code").hidden = name !== "code"; $("panel-builder").hidden = name !== "builder"; $("split").hidden = !name;
     for (const [id, k] of [["btn-code", "code"], ["btn-builder", "builder"]]) { $(id).setAttribute("aria-pressed", String(name === k)); }
-    if (name === "builder") { render(); if (editor) editor.refresh(); runSoon(0); }
+    if (name === "builder") { render(); if (editor) editor.refresh(); if (!catchUp()) runSoon(0); }
     WB.sizePanels(); if (S.result) WB.draw(); WB.remember();
   }
   P.showPanel = showPanel;
@@ -84,9 +86,10 @@
     rolling_range: (a) => `take highest minus lowest over ${a.window}`, rolling_zscore: (a) => `count how many standard deviations it sits from its average over ${a.window}`, rolling_slope: (a) => `take its trend over ${a.window}`, rolling_percentile: (a) => `take the level that ${a.percent}% of readings fall below over ${a.window}`, rolling_sum: (a) => `add up the readings over ${a.window}`,
     delta: (a) => `take the change over ${a.window}`, abs_delta: (a) => `take the size of the change over ${a.window}`, rate_of_change: (a) => `take the change per hour over ${a.window}`, pct_change: (a) => `take the percent change over ${a.window}`, lag: (a) => `use the value from ${a.window} ago`, ema: (a) => `smooth it with a ${a.window} memory`, abs: () => "ignore its sign", clip: (a) => `hold it between ${a.low} and ${a.high}`, round: (a) => `round it to ${a.digits || 0} decimals`,
     hold_for: (a) => `only count it once it has lasted ${a.enter_for}`, debounce: (a) => `ignore changes shorter than ${a.window}`, hysteresis: (a) => `turn on ${a.direction === "low" ? "at or below" : "at or above"} ${a.enter} and off again at ${a.clear}`, between: (a) => `check it is between ${a.low} and ${a.high}`, coverage: (a) => `take the share of the last ${a.window} that has readings`, is_missing: () => "check whether the reading is missing", is_valid: () => "check whether there is a reading", is_stale: (a) => `check whether the last reading is older than ${a.limit}`,
+    distance: (a) => `count how far it sits from its own normal over ${a.window || timeWords("7d")}`, beyond_usual: (a) => `place it against its own usual range over ${a.window || timeWords("30d")}`, rarity: (a) => `work out how rare it is over ${a.window || timeWords("30d")}`, rsi: (a) => `take the share of its last ${a.bars || 14} moves that were upward`, move_size: () => "count each move in its own normal moves", is_frozen: (a) => `check whether it has not changed for ${a.window || timeWords("3h")}`,
     safe_div: (a) => `divide it by ${a.bottom}`, min: (a) => `take the smaller of it and ${a.more1}`, max: (a) => `take the larger of it and ${a.more1}`, coalesce: (a) => `fill gaps with ${a.more1}`, consecutive_count: () => "count how many readings in a row it is true", rolling_corr: (a) => `compare how it moves with ${a.y} over ${a.window}`, duration: (a) => `count the hours it is true in the last ${a.window}`, rolling_true_fraction: (a) => `take the share of the last ${a.window} it is true`, rolling_event_count: (a) => `count how often it happens in ${a.window}`,
   };
-  const timeWords = (v) => String(v).replace(/^(\d+\.?\d*)(m|h|d|obs)$/, (_, n, u) => `${n} ${{ m: "minutes", h: n === "1" ? "hour" : "hours", d: n === "1" ? "day" : "days", obs: "readings" }[u]}`);
+  const timeWords = (v) => WB.span(v, true);
   function sentence() {
     const M = B.model, named = (o) => (o.t === "x" ? P.titleOf(M.stream) : o.t === "tag" ? P.titleOf(o.v) : o.t === "chain" ? (M.chains[o.v].steps.length ? `chain ${o.v}` : named(M.chains[o.v].src)) : o.t === "str" ? timeWords(o.v) : String(o.v));
     const say = (l) => {
@@ -167,10 +170,10 @@
     const pick = (x) => { closeAdder(); addStep(letter, x); const b = document.querySelector(`[data-focus="add:${letter}"]`); if (b) b.focus(); };
     const ops = kind === "num" ? ["-", "+", "*", "/", ">", ">=", "<", "<="] : kind === "bool" ? ["AND", "OR", "NOT"] : [];
     const draw = () => {
-      const all = S.functions.filter((f) => L.stepFn(f) && fits(f) && matches(q.value, [f.name, f.description, f.behavior, ...f.aliases].join(" "))), groups = [...new Set(all.map((f) => f.behavior))], shown = ops.filter((o) => matches(q.value, `${o} ${OPS[o] || "flip"} combine compare`));
+      const all = S.functions.filter((f) => L.stepFn(f) && P.fnFits(f) && fits(f) && matches(q.value, [f.name, f.description, f.behavior, ...f.aliases].join(" "))), groups = [...new Set(all.map((f) => f.behavior))], shown = ops.filter((o) => matches(q.value, `${o} ${OPS[o] || "flip"} combine compare`));
       fill(list, shown.length ? [h("h4", {}, kind === "num" ? "Combine or compare" : "Combine"), h("div", { cls: "ops" }, shown.map((o) => h("button", { type: "button", cls: "secondary chip pick-fx", onclick: () => pick(o) }, o === "NOT" ? "NOT" : `${SIGNS[o] || o}${OPS[o] === o ? "" : ` ${OPS[o]}`}`)))] : "",
         groups.map((g) => [h("h4", {}, { pointwise: "Each reading on its own", rolling: "Over a time window", "time series": "Change over time", stateful: "Remembers what came before", event: "Events", aggregating: "By block of time", cumulative: "Running totals" }[g] || g),
-          all.filter((f) => f.behavior === g).map((f) => h("div", { cls: "fx-item" }, h("button", { type: "button", cls: "pick-fx", "data-fn": f.name, "data-tip": `fn:${f.name}`, onclick: () => pick(f.name) }, h("span", {}, f.name, f.library === "Beta" ? h("span", { cls: "beta" }, "Beta") : ""), h("small", {}, f.description)), h("button", { type: "button", cls: "icon info", "aria-label": `About ${f.name}`, "data-tip-open": `fn:${f.name}` }, "i")))]),
+          all.filter((f) => f.behavior === g).map((f) => h("div", { cls: "fx-item" }, h("button", { type: "button", cls: "pick-fx", "data-fn": f.name, "data-tip": `fn:${f.name}`, onclick: () => pick(f.name) }, h("span", {}, f.name, f.library === "Beta" ? h("span", { cls: "beta" }, "Beta") : ""), h("small", {}, WB.inBars(f.description))), h("button", { type: "button", cls: "icon info", "aria-label": `About ${f.name}`, "data-tip-open": `fn:${f.name}` }, "i")))]),
         !all.length && !shown.length ? h("p", { cls: "note empty" }, kind === "cat" ? "This stream holds words. Steps work on numbers and true/false." : "No function matches that search.") : "");
     };
     q.addEventListener("input", draw); draw();
@@ -211,7 +214,8 @@
 
   function render() {
     if (!isOpen() || !S.ref || !S.result || !editor && !window.CodeMirror) return; if (!built) build();
-    const M = B.model; if ($("fb-name") !== document.activeElement) $("fb-name").value = M.name; if ($("fb-unit") !== document.activeElement) $("fb-unit").value = M.unit || ""; $("fb-stream").value = (S.tagByName[M.stream] || { names: [""] }).names[0]; $("fb-undo").disabled = !B.undo.length;
+    const M = B.model; if (B.tags !== S.ref.tags) { B.tags = S.ref.tags; fill($("fb-stream"), S.ref.tags.map((t) => h("option", { value: t.names[0] }, t.title))); }
+    if ($("fb-name") !== document.activeElement) $("fb-name").value = M.name; if ($("fb-unit") !== document.activeElement) $("fb-unit").value = M.unit || ""; $("fb-stream").value = (S.tagByName[M.stream] || { names: [""] }).names[0]; $("fb-undo").disabled = !B.undo.length;
     const host = $("fb-chains"), active = document.activeElement, all = () => [...host.querySelectorAll("input, select, button, summary, [tabindex]")], at = host.contains(active) ? all().indexOf(active) : -1;
     $("fb-say").textContent = B.byHand ? "The steps cannot describe code that was edited by hand." : sentence();
     fill($("fb-hand"), B.byHand ? h("div", { cls: "hand" }, h("strong", {}, "Edited by hand"), h("p", {}, `The steps cannot show this code: ${B.byHand}. It still runs and draws. The steps below are the last version they could show.`), h("button", { type: "button", cls: "secondary chip", onclick: () => { B.kept = B.code; remember(); B.byHand = null; write(); } }, "Go back to the steps")) :
@@ -233,7 +237,7 @@
   /** A formula kept in the browser, in the same shape the server uses. */
   function asFormula(m) {
     const fns = [...new Set([...m.formula.matchAll(/\b([A-Za-z_]\w*)\s*\(/g)].map((x) => x[1]))].filter((n) => S.fnByName[n]);
-    return { ...m, library: "Mine", local: true, one_stream: true, category: "Mine", functions: fns, inputs: [], choices: ["X"], equipment: ["Any"], windows: [...new Set([...m.formula.matchAll(/"(\d+(?:m|h|d))"/g)].map((x) => x[1]))], limitations: [], code: `# ${m.name}\nX = ${m.stream || "TP"}\nMY_RESULT = ${m.formula}\noutput(${JSON.stringify(m.name)}, MY_RESULT${m.unit ? `, unit=${JSON.stringify(m.unit)}` : ""})\n` };
+    return { ...m, library: "Mine", local: true, one_stream: true, category: "Mine", functions: fns, inputs: [], choices: ["X"], equipment: ["Any"], windows: [...new Set([...m.formula.matchAll(/"(\d+(?:m|h|d))"/g)].map((x) => x[1]))], limitations: [], code: `# ${m.name}\nX = TP\nMY_RESULT = ${m.formula}\noutput(${JSON.stringify(m.name)}, MY_RESULT${m.unit ? `, unit=${JSON.stringify(m.unit)}` : ""})\n` };
   }
   const body = (m) => ({ name: m.name, formula: m.formula, unit: m.unit || "", description: m.description, tip: m.tip });
   async function loadMine() {
@@ -267,7 +271,7 @@
     showPanel("builder"); fillSave(); if (B.byHand) { setCode(text); render(); runSoon(0); } else write();
   }
   P.openInBuilder = (item) => { const f = P.formula(item.fid); B.id = f.library === "Mine" ? f.id : null; load(P.codeOf(item), f, { params: item.params || {}, stream: item.stream }); };
-  P.editMine = (f) => { B.id = f.id; load(P.codeOf({ fid: f.id, stream: f.stream || "TP", windows: {} }), f, { params: {}, stream: f.stream || "TP" }); };
+  P.editMine = (f) => { B.id = f.id; load(P.codeOf({ fid: f.id, stream: S.tagByName[f.stream] ? f.stream : WB.home(), windows: {} }), f, { params: {}, stream: S.tagByName[f.stream] ? f.stream : WB.home() }); };
   P.deleteMine = async (f) => {
     const n = S.applied.filter((a) => a.fid === f.id).length; if (!(await WB.confirmBox(`Delete ${f.name}?`, n ? `It is on ${n} stream${n > 1 ? "s" : ""} now and will be taken off.` : "It is removed from your library."))) return false;
     if (f.local) keep(local().filter((x) => x.id !== f.id)); else await api(`/sandbox/formulas/${encodeURIComponent(f.id)}`, { method: "DELETE" });
@@ -277,10 +281,10 @@
   // ---------------------------------------------------------------- start
 
   hooks.save.push(() => ({ builder: { model: B.model, byHand: B.byHand, code: B.code, kept: B.kept, save: B.save, id: B.id } }));
-  hooks.recall.push((old) => { const b = old.builder; if (b && b.model && b.model.chains && b.model.chains[b.model.main] && S.tagByName[b.model.stream]) Object.assign(B, { model: b.model, byHand: b.byHand || null, code: b.code || "", kept: b.kept || null, save: { ...B.save, ...b.save }, id: b.id || null }); });
+  hooks.recall.push((old) => { const b = old.builder; Object.assign(B, { model: blank(), byHand: null, code: "", kept: null, save: { description: "", high: "", low: "", misleads: "", history: "" }, id: null, undo: [], out: null, traces: {}, errors: [], where: {}, stale: true }); if (built) fillSave(); if (b && b.model && b.model.chains && b.model.chains[b.model.main] && S.tagByName[b.model.stream]) Object.assign(B, { model: b.model, byHand: b.byHand || null, code: b.code || "", kept: b.kept || null, save: { ...B.save, ...b.save }, id: b.id || null }); if (built) fillSave(); });
   let ready = false;
   hooks.enter.push(() => { guard(loadMine)().then(() => { WB.rebuildLibrary(); if (S.result) P.runAll(); }); });
-  hooks.ran.push(() => { if (!ready) { ready = true; showPanel(S.panel); if (isOpen() && !B.byHand) write(); } else if (isOpen()) runSoon(0); });
+  hooks.ran.push(() => { if (!ready) { ready = true; showPanel(S.panel); if (!catchUp() && isOpen() && !B.byHand) write(); } else if (!catchUp() && isOpen()) runSoon(0); });
   hooks.theme.push(() => { if (built) render(); });
   let drawSoon = 0, seen = "";
   hooks.draw.push(() => { if (!isOpen()) return; const now = `${S.view.start}|${S.view.end}|${S.cut}`; if (now === seen) return; seen = now; clearTimeout(drawSoon); drawSoon = setTimeout(() => { if (!$("panel-builder").contains(document.activeElement) || !document.activeElement.matches("input")) render(); }, 200); });

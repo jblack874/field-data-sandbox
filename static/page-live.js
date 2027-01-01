@@ -4,7 +4,7 @@
    The feed replays data the server already holds and no function looks ahead, so a result is shown once the feed reaches its time
    and equals what a live run would have given at that reading. */
 (window.FDS_PARTS = window.FDS_PARTS || []).push((WB) => {
-  const { S, $, h, fill, api, guard, when, STEP, hooks } = WB, P = S.page;
+  const { S, $, h, fill, api, guard, clock: when, STEP, hooks } = WB, P = S.page;
   let feed = null, clock = null, missing = false, healthTimer = null;
   const SPEEDS = { 1: 900, 4: 3600, 24: 21600, 96: 86400 }; // the page's replay speeds, as seconds of data per second
 
@@ -63,7 +63,7 @@
   function end() { if (feed && feed.stop) feed.stop.abort(); feed = null; clearInterval(clock); if (S.playing === "feed") S.playing = null; show(); }
   /** True when the live feed has taken over. False means: use the built-in replay. */
   P.startFeed = () => {
-    if (missing || !P.contract2()) return false;
+    if (missing || WB.finance() || !P.contract2()) return false;
     feed = { speed: SPEEDS[$("sel-speed").value] || 3600, last: String(S.result.start + (S.cut - 1) * STEP), reading: null, readingAt: 0, seen: Date.now(), open: false, tries: 0, next: null };
     S.playing = "feed"; const mine = feed; listen(mine).catch((e) => WB.banner(e.message, true));
     clock = setInterval(() => { if (feed !== mine) return; if (mine.next !== null && mine.next !== S.cut) { const to = mine.next; mine.next = null; WB.moveReplay(to); } show(); }, 250); show(); return true;

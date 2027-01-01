@@ -1,3 +1,4 @@
 psycopg[binary]
 oracledb
 duckdb
+yfinance==1.9.0
