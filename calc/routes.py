@@ -49,15 +49,15 @@ def mount(router, field, storage):
     @router.get("/market", dependencies=only("interval"), responses=example(
         {"interval": "hourly", "saved": False, "commands": market.COMMANDS, "count": 0, "bars": [], "tags": []}))
     def prices(interval: str = Query("hourly", pattern="^(hourly|daily)$")):
-        """List the stocks and the real New York time of every saved bar. Prices stay on this computer."""
-        return market.describe(interval)
+        """List the stocks, the streams calculated from them, and the real New York time of every saved bar. Prices stay on this computer."""
+        return market.describe(interval, field.made("finance"))
 
     @router.get("/market/series", dependencies=only("interval", "tags"))
     def price_series(interval: str = Query("hourly", pattern="^(hourly|daily)$"),
                      tags: str = Query(min_length=1, max_length=400, examples=["NVDA,SPY"])):
         """Closes in consecutive slots, adjusted for splits and dividends. Slot i is bar i in GET /market."""
         try:
-            return market.series(interval, web.tag_names(tags))
+            return market.series(interval, web.tag_names(tags), lambda: field.made("finance"))
         except CalcError as error:
             raise HTTPException(400, f"{error.message}. {error.hint}".strip()) from None
 

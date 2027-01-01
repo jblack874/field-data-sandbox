@@ -35,7 +35,10 @@ PROBES.update({
  "B26":("new extreme",lambda v:v==1), "B27":("short noise twice long",lambda v:v>2),
  "B28":("absolute divergence ≥8",lambda v:abs(v)>=8), "B29":("at least one rare stream",lambda v:v>=1),
  "B30":("surprise above 2",lambda v:v>2), "B31":("distance outside ±3",lambda v:abs(v)>=3),
- "B32":("delta below −20",lambda v:v<-20), "B33":("alarm is true",lambda v:v==1)
+ "B32":("delta below −20",lambda v:v<-20), "B33":("alarm is true",lambda v:v==1),
+ "B34":("position below 30",lambda v:v<30), "B35":("room above 5",lambda v:v>5),
+ "B36":("partial outside ±0.5",lambda v:abs(v)>=.5), "B37":("explained above 50",lambda v:v>50),
+ "B38":("leftover below −3",lambda v:v<-3)
 })
 
 
@@ -88,7 +91,7 @@ def make():
             elif name=="BT_SPIKE" and key=="B07":
                 target=True
             elif name in ("BT_HARD_DROP","BT_SLOW_SLIDE","BT_STAIRS","BT_DOUBLE_DOWN") and key in (
-                    "B01","B02","B03","B04","B05","B06","B07","B08","B11","B17","B19","B20","B21","B23","B24","B25","B26","B30","B31","B32","B33"):
+                    "B01","B02","B03","B04","B05","B06","B07","B08","B11","B17","B19","B20","B21","B23","B24","B25","B26","B30","B31","B32","B33","B34","B38"):
                 target=True
             verdict="Context only"
             delay=str(int(hits[0])) if len(hits) else "—"

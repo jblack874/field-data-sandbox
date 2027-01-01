@@ -71,7 +71,7 @@ def main():
     with client:
         templates=[t for t in request("formulas")["formulas"] if t["library"]=="Beta"]
         queries=request("queries")["queries"]
-        if len(templates)!=32 or len(queries)!=18:
+        if len(templates)!=37 or len(queries)!=18:
             print("FAIL catalog count",len(templates),len(queries))
             errors.append("catalog")
         for t in templates:

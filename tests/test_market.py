@@ -11,6 +11,7 @@ from calc.data import WellData
 from calc.engine import evaluate, plain
 from calc.market import MarketData
 from calc.templates import catalog
+from test_streams import field_files
 
 NOW = pd.Timestamp("2026-12-31 23:00", tz="UTC")
 
@@ -214,3 +215,60 @@ def test_a_finance_calculation_can_be_saved(api, folder):
     save(folder)
     got = api.post("/sandbox/calculations", json={"name": "Spread", "source": 'output("x", NVDA - SPY)', "params": {}}).json()
     assert got["valid"]
+
+
+# ---------------------------------------------------------------- calculated streams on this side
+
+def test_a_saved_result_is_a_finance_stream_that_formulas_run_on(api, folder):
+    save(folder)
+    source = 'X = NVDA\noutput("Distance", distance(X, "7d"))'
+    made = api.post("/sandbox/streams", json={"name": "NVDA_DIST", "source": source, "market": "daily", "title": "NVIDIA distance"})
+    assert made.status_code == 201 and made.json()["inputs"] == ["NVDA"] and made.json()["side"] == "finance"
+    for interval in ("daily", "hourly"):  # one saved stream serves both bar sizes
+        tag = next(t for t in api.get("/sandbox/market", params={"interval": interval}).json()["tags"] if t["names"] == ["NVDA_DIST"])
+        assert (tag["type"], tag["group"], tag["title"], tag["saved"]) == ("CALC", "Calculated", "NVIDIA distance", True)
+        got = api.get("/sandbox/market/series", params={"interval": interval, "tags": "NVDA,NVDA_DIST"}).json()["series"]["NVDA_DIST"]["values"]
+        assert got == api.post("/sandbox/calculations/preview", json={"source": source, "params": {}, "market": interval}).json()["outputs"][0]["values"]
+        rsi = api.post("/sandbox/formulas/B01/apply", json={"stream": "NVDA_DIST", "market": interval, "params": {}}).json()
+        assert rsi["ok"] and any(v is not None for v in rsi["outputs"][0]["values"])
+
+
+def test_each_side_keeps_its_own_calculated_streams(api, folder, tmp_path, monkeypatch):
+    save(folder)
+    field_files(tmp_path / "data")
+    monkeypatch.setattr(server, "DATA", tmp_path / "data")
+    server.load.cache_clear()
+    post = lambda **body: api.post("/sandbox/streams", json=body)
+    assert post(name="FIN", source='output("v", NVDA)', market="daily").status_code == 201
+    assert post(name="OPS", source='output("v", TP)', well=3).status_code == 201
+    listed = lambda path: {n for t in api.get(path).json()["tags"] for n in t["names"]}
+    ops, finance = listed("/sandbox/workbench"), listed("/sandbox/market")
+    assert "OPS" in ops and "FIN" not in ops and "FIN" in finance and not {"OPS", "DP"} & finance
+    assert api.post("/sandbox/formulas/B01/apply", json={"stream": "FIN", "well": 3, "params": {}}).json()["ok"] is False
+    assert api.get("/sandbox/market/series", params={"tags": "DP"}).status_code == 400
+    assert post(name="fin", source='output("v", TP)').status_code == post(name="MSFT", source='output("v", TP)').status_code == 409
+    assert api.put("/sandbox/streams/FIN", json={"name": "FIN", "source": 'output("v", TP)'}).status_code == 422
+    assert post(name="MIX", source='output("v", NVDA - TP)', market="daily").status_code == 422
+
+
+def test_a_result_in_hours_reads_in_bars_as_a_stream_too(api, folder):
+    save(folder)
+    assert api.post("/sandbox/streams", json={"name": "SLOPE", "source": 'output("s", rolling_slope(NVDA, "24h"))', "market": "daily"}).status_code == 201
+    got = api.get("/sandbox/market/series", params={"interval": "daily", "tags": "SLOPE"}).json()["series"]["SLOPE"]
+    shown = api.post("/sandbox/calculations/preview", json={"source": 'output("s", rolling_slope(NVDA, "24h"))', "params": {}, "market": "daily"}).json()["outputs"][0]
+    tag = next(t for t in api.get("/sandbox/market", params={"interval": "daily"}).json()["tags"] if t["names"] == ["SLOPE"])
+    assert got["unit"] == shown["unit"] == tag["unit"] == "USD/bar" and got["values"] == pytest.approx(shown["values"], nan_ok=True)
+
+
+def test_partials_run_between_two_stocks(api, folder):
+    """SPY is made to move half as much as MSFT, so that is the answer."""
+    save(folder)
+    bars, prices = market.load("daily")
+    rows = lambda v: "bar,close\n" + "".join(f"{b},{x}\n" for b, x in zip(bars, v) if x == x)
+    noise = np.random.default_rng(5).normal(0, .05, len(bars))
+    (folder / "SPY_daily.csv").write_text(rows(400 + .5 * prices["MSFT"] + noise), encoding="utf-8")
+    source = 'output("p", partial(SPY, MSFT, window="7d"))\noutput("share", explained(SPY, MSFT, window="7d"))'
+    done = api.post("/sandbox/calculations/preview", json={"source": source, "params": {}, "market": "daily"}).json()
+    assert done["ok"], done
+    slope, share = (o["values"][-1] for o in done["outputs"])
+    assert slope == pytest.approx(.5, abs=.01) and share > 95

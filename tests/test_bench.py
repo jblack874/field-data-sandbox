@@ -10,7 +10,7 @@ from db.load import load, connect
 
 def test_synthetic_times_and_shapes():
     f, meta = build(1780272000000, 672)
-    assert len(f.columns)==14 and f.index.freq.nanos==900_000_000_000
+    assert len(f.columns)==17 and f.index.freq.nanos==900_000_000_000
     assert all(t["events"] for t in meta["tags"])
     build.cache_clear()
     pd.testing.assert_frame_equal(f,build(1780272000000,672)[0])
@@ -43,13 +43,13 @@ def test_paths(tmp_path,monkeypatch):
     assert all(w["devices"]["TST"]==90001 for w in client.get(url+"workbench").json()["wells"])
     for well in (3,25):
         series=client.get(url+"series",params={"well":well,"tags":",".join(TAGS)}).json()
-        assert len(series["series"])==14 and series["series"]["BT_LOST"]["values"].count(None)==48
+        assert len(series["series"])==17 and series["series"]["BT_LOST"]["values"].count(None)==48
         assert client.post(url+"formulas/B04/apply",json={"stream":"BT_HARD_DROP","well":well}).json()["ok"]
         result=client.post(url+"calculations/preview",json={"source":'output("word", signal_status(BT_SHUT_IN, BT_STATUS=="SHUT IN"))',"well":well}).json()
         assert result["outputs"][0]["values"].count("EXPECTED_DOWN")==48
     db=connect(tmp_path/"beta.db")
     counts=load(db,app.field,set(TAGS))
-    assert counts["tag"]==14 and counts["event_bar"]==672*13
+    assert counts["tag"]==17 and counts["event_bar"]==672*16
     assert {r[0] for r in db.execute("SELECT DISTINCT signal_status FROM signal_state")}=={"LIVE","FROZEN","NO_SIGNAL","BRIEF_GAP","EXPECTED_DOWN"}
     db.close()
     app.load.cache_clear()

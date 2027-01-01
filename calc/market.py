@@ -11,7 +11,7 @@ import math
 import os
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import numpy as np
 
@@ -69,6 +69,9 @@ class MarketField:
     specs: dict[Any, Any] = {}
     devices: dict[int, Any] = {}
 
+    def __init__(self, made: Callable[[], dict[str, Any]] = dict):
+        self.made = made  # calculated streams saved on the Finance side
+
     def wells(self) -> list[int]:
         return []
 
@@ -77,11 +80,11 @@ class MarketField:
 
 
 class MarketData:
-    def __init__(self, interval: str):
+    def __init__(self, interval: str, made: Callable[[], dict[str, Any]] = dict):
         self.bars, self.prices = load(interval)
         if not self.bars:
             raise CalcError(f"No {interval} prices are saved", None, "Run fetch_prices.py first.", "Data")
-        self.field, self.well = MarketField(), interval
+        self.field, self.well = MarketField(made), interval
         self.sources: dict[str, dict[str, Any]] = {}
         self.start, self.n = START, len(self.bars)
         self.times = self.start + STEP * np.arange(self.n)
@@ -97,12 +100,16 @@ class MarketData:
         return Val(np.full(self.n, np.nan) if values is None else values, "num", "USD", name)
 
 
+def bar_unit(unit: str) -> tuple[float, str | None]:
+    """What to multiply by, and the new unit, for a result in hours or seconds."""
+    return (4, "bars") if unit == "h" else (1 / STEP, "bars") if unit == "s" else (0.25, unit[:-2] + "/bar") if unit.endswith("/h") else (1, None)
+
+
 def in_bars(result: dict[str, Any]) -> dict[str, Any]:
     """Hours and seconds mean nothing once closed hours are gone, so results in them are given in bars."""
     change = {}
     for o in result["outputs"]:
-        unit = o["unit"] or ""
-        factor, name = (4, "bars") if unit == "h" else (1 / STEP, "bars") if unit == "s" else (0.25, unit[:-2] + "/bar") if unit.endswith("/h") else (1, None)
+        factor, name = bar_unit(o["unit"] or "")
         if name and o["kind"] == "num":
             o["values"], o["unit"] = [None if v is None else v * factor for v in o["values"]], name
             change[o["name"]] = factor, name
@@ -114,19 +121,23 @@ def in_bars(result: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-def describe(interval: str) -> dict[str, Any]:
+def describe(interval: str, made: dict[str, Any] | None = None) -> dict[str, Any]:
     """What the page needs before it draws anything: the streams, and the real time of every bar."""
+    from calc.streams import tags
     bars, prices = load(interval)
     return {"interval": interval, "saved": bool(bars), "commands": COMMANDS, "start": START * 1000, "step": STEP * 1000, "count": len(bars), "bars": list(bars),
-            "tags": [{"names": [t], "type": "STK", "field": t, "title": t, "company": name, "unit": "USD", "kind": "num", "saved": t in prices} for t, name in TICKERS.items()]}
+            "tags": [{"names": [t], "type": "STK", "field": t, "title": t, "company": name, "unit": "USD", "kind": "num", "saved": t in prices} for t, name in TICKERS.items()]
+                    + [t | {"unit": bar_unit(t["unit"])[1] or t["unit"], "saved": bool(bars)} for t in tags(made or {}, built_in=False)]}
 
 
-def series(interval: str, names: list[str]) -> dict[str, Any]:
+def series(interval: str, names: list[str], made: Callable[[], dict[str, Any]] = dict) -> dict[str, Any]:
     from calc.engine import plain
-    data, out = MarketData(interval), {}
+    from calc.streams import resolve
+    data, out = MarketData(interval, made), {}
     for name in names:
-        val = data.alias(name)
+        val = resolve(data, name)
         if val is None:
-            raise CalcError(f"No stock called {name}", None, "", "Binding")
-        out[name] = {"kind": val.kind, "unit": val.unit, "values": plain(val)}
+            raise CalcError(f"No stock or calculated stream called {name}", None, "", "Binding")
+        factor, unit = bar_unit(val.unit or "") if val.kind == "num" else (1, None)
+        out[name] = {"kind": val.kind, "unit": unit or val.unit, "values": [None if v is None else v * factor for v in plain(val)] if unit else plain(val)}
     return {"start": START * 1000, "step": STEP * 1000, "count": data.n, "series": out}

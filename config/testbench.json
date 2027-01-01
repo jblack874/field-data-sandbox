@@ -14,6 +14,9 @@
     "BT_GAPS": "Three percent missing at random plus two scheduled half-hour gaps.",
     "BT_LOST": "No readings for twelve hours.",
     "BT_SHUT_IN": "Pressure drifts during a planned stop, then returns.",
-    "BT_STATUS": "SHUT IN during the planned stop. RUNNING otherwise."
+    "BT_STATUS": "SHUT IN during the planned stop. RUNNING otherwise.",
+    "BT_SLUG_CP": "Casing pressure on a well that slugs every few hours.",
+    "BT_SLUG_Q": "Flow rate on the same slugging well.",
+    "BT_SLUG_TP": "Tubing pressure on the same well. It moves 0.8 psi per psi of BT_SLUG_CP and -0.05 psi per MCF/D of BT_SLUG_Q, and sits 12 psi low for twelve hours."
   }
 }

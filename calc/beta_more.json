@@ -370,5 +370,95 @@
       "misleads": "Says unusual, not wrong. It cannot tell a fault from a planned change, and a second slow slide soon after a first is often missed.",
       "history": "11 days"
     }
+  },
+  {
+    "id": "B34",
+    "name": "Pseudo-RSI",
+    "category": "Beta: momentum",
+    "formula": "pseudo_rsi(X, 14)",
+    "unit": "",
+    "description": "A 0 to 100 position that gets harder to move near its ends, with each move counted in this asset's own normal steps.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "Above 70: recent pushes are mostly upward, with little room left above.",
+      "low": "Below 30: recent pushes are mostly downward, with little room left below.",
+      "misleads": "Shows which way the pushes lean, not how far the level has gone. Pair it with Distance.",
+      "history": "14 hours"
+    }
+  },
+  {
+    "id": "B35",
+    "name": "Room to Rise",
+    "category": "Beta: partial derivatives",
+    "formula": "pseudo_rsi(X, 14, \"room\")",
+    "unit": "",
+    "description": "The partial derivative of Pseudo-RSI: the points the next one-step rise would add from here.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "Near 7: plenty of room. A rise moves it easily.",
+      "low": "Near 0: almost no room left. A rise hardly moves it.",
+      "misleads": "Only describes rises. For falls, take it away from 7.14.",
+      "history": "14 hours"
+    }
+  },
+  {
+    "id": "B36",
+    "name": "Partial Derivative",
+    "category": "Beta: partial derivatives",
+    "formula": "partial(X, Y, window=\"7d\")",
+    "unit": "",
+    "description": "How far the first stream moves for each unit the second one moves, from this asset's own last 7 days.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "Above 0: they move the same way. 0.5 means half a unit for each unit.",
+      "low": "Below 0: they move opposite ways.",
+      "misleads": "Moving together is not proof of cause. Check How Much Is Explained first.",
+      "history": "2 days"
+    }
+  },
+  {
+    "id": "B37",
+    "name": "How Much Is Explained",
+    "category": "Beta: partial derivatives",
+    "formula": "explained(X, Y, window=\"7d\")",
+    "unit": "",
+    "description": "Percent of the first stream's movement that the second one can account for.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "Above 70: the two are tightly tied, so the partial can be trusted.",
+      "low": "Below 20: the partial is mostly noise.",
+      "misleads": "One large shared event can push it up for a week.",
+      "history": "2 days"
+    }
+  },
+  {
+    "id": "B38",
+    "name": "Leftover",
+    "category": "Beta: partial derivatives",
+    "formula": "leftover(X, Y, window=\"7d\")",
+    "unit": "",
+    "description": "The part of the first stream's move that the second one does not explain, in the first stream's own unit.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "Well above 0: higher than the second stream says it should be.",
+      "low": "Well below 0: lower than the second stream says it should be.",
+      "misleads": "Only as good as the link between the two. With a weak link, it is close to the stream itself.",
+      "history": "2 days"
+    }
   }
 ]

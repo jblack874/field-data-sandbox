@@ -88,6 +88,8 @@ class Shared:
         self.load_saved = load_saved or (lambda name: None)
         self.results: dict[str, "Runner"] = {}
         self.stack: list[str] = []
+        self.made: dict[str, dict[str, Any]] | None = None  # calculated streams by name, read once per run
+        self.making: list[str] = []
         self.steps, self.deadline = 0, time.monotonic() + LIMITS["seconds"]
 
 
@@ -233,12 +235,40 @@ class Runner:
             val = self.value(inner, {})
             found = Val(val.data, val.kind, val.unit, name, val.lookback, val.trace, val.extra)
         if found is None:
+            found = self.calculated(name, node)
+        if found is None:
             if name in REGISTRY:
                 raise CalcError(f"{name} is a function, so it needs brackets", node, REGISTRY[name].example, "Name")
-            close = difflib.get_close_matches(name, [*env, *self.env, *self.data.field.names, *DERIVED, *REGISTRY], 1, 0.6)
+            close = difflib.get_close_matches(name, [*env, *self.env, *self.data.field.names, *DERIVED, *(self.shared.made or {}), *REGISTRY], 1, 0.6)
             raise CalcError(f"{name} is not defined", node, f"Did you mean {close[0]}?" if close else "Define it on an earlier line.", "Name")
         env[name] = found
         return found
+
+    def calculated(self, name: str, node: Any) -> Val | None:
+        """A calculated stream: the first output of its saved code, run on this well's data."""
+        shared = self.shared
+        if shared.made is None:
+            shared.made = getattr(self.data.field, "made", dict)()
+        if name not in shared.made:
+            return None
+        if name in shared.making:
+            raise CalcError("Circular reference: " + " → ".join([*shared.making, name]), node, "A stream cannot use its own result.", "Dependency")
+        key = f"stream {name}"
+        if key not in shared.results:
+            if len(shared.making) >= LIMITS["chained"]:
+                raise CalcError("Too many calculated streams chained together", node, "", "Limit")
+            shared.making.append(name)
+            try:
+                saved = shared.made[name]
+                shared.results[key] = Runner(saved["source"], self.data, saved["params"], key, shared).run()
+            except CalcError as error:
+                if error.category == "Dependency":
+                    raise
+                raise CalcError(f"The stream {name} has an error: {error.message}", node, error.hint, "Dependency") from None
+            finally:
+                shared.making.pop()
+        val = next(iter(shared.results[key].outputs.values()))
+        return Val(val.data, val.kind, val.unit, name, val.lookback, val.trace, val.extra)
 
     # ------------------------------------------------------------ operators
 

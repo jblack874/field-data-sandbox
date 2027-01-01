@@ -12,7 +12,27 @@ CONFIG = json.loads((Path(__file__).parents[1]/"config/testbench.json").read_tex
 TAGS = CONFIG["tags"]
 DEVICE = {k: CONFIG[k] for k in ("id","name","typeCode")}
 FIELDS = [dict(id=key, title=key, dataType="STRING" if key=="BT_STATUS" else "NUMBER",
-               unit="" if key=="BT_STATUS" else "PSIG") for key in TAGS]
+               unit="" if key=="BT_STATUS" else "MCF/D" if key=="BT_SLUG_Q" else "PSIG") for key in TAGS]
+PER_CP, PER_Q, FAULT = .8, -.05, -12  # the answers a partial derivative should find on the slugging well
+
+
+def slugging(count, seed):
+    """Casing pressure and flow rate that rise and fall together by the slug, plus a slow wander of their own."""
+    rng = np.random.default_rng(seed)
+    cycle = np.zeros(count)
+    t = 0
+    while t < count:
+        n = max(4,int(rng.normal(14,3)))
+        up = max(1,int(n*.7))
+        wave = np.r_[np.linspace(-1,1,up),np.linspace(1,-1,n-up)]*rng.uniform(.6,1.3)
+        cycle[t:t+n] = wave[:count-t]
+        t += n
+    def wander(size):
+        out = np.zeros(count)
+        for i,e in enumerate(rng.normal(0,size,count)):
+            out[i] = .96*(out[i-1] if i else 0)+e
+        return out
+    return 120+12*cycle+wander(1.2), 300-25*cycle+wander(6), rng.normal(0,.3,count)
 
 
 @lru_cache(maxsize=6)
@@ -84,6 +104,14 @@ def build(start, count, seed=CONFIG["seed"]):
         elif name == "BT_STATUS":
             x = np.full(count,"RUNNING",dtype=object)
             x[mark(at,48)] = "SHUT IN"
+        elif name.startswith("BT_SLUG"):
+            casing,rate,noise = slugging(count,seed+1000)
+            if name == "BT_SLUG_TP":
+                x = 200+PER_CP*(casing-120)+PER_Q*(rate-300)+noise
+                x[mark(at,48)] += FAULT
+            else:
+                x = casing if name == "BT_SLUG_CP" else rate
+                mark(0,count)
         columns[name]=x
         events[name]=dict(name=name,shape=shape,events=spans,kind="cat" if name=="BT_STATUS" else "num")
     return pd.DataFrame(columns,index=times), dict(device=DEVICE,start=start,step=width,count=count,tags=list(events.values()))

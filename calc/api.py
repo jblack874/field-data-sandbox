@@ -19,6 +19,8 @@ from calc.templates import catalog
 from calc.library import mine
 from calc.market import TICKERS, MarketData, in_bars
 from calc.routes import example, mount, only
+from calc.streams import mount_streams, resolve
+from calc.streams import tags as calculated_tags
 from live.web import tag_names
 from calc.values import STEP, CalcError
 
@@ -118,7 +120,7 @@ def make_router(check: Callable[[str, str | None], str], field: Field, storage: 
 
     def run(code: Code, well: int | None = None, data: WellData | None = None) -> Runner:
         if code.market and data is None:
-            data = MarketData(code.market)
+            data = MarketData(code.market, lambda: field.made("finance"))
         return evaluate(field, code.source, code.well if well is None else well, code.params, code.name, storage().saved_code, data)
 
     def found(calc_id: int, revision: int | None = None) -> dict[str, Any]:
@@ -137,6 +139,7 @@ def make_router(check: Callable[[str, str | None], str], field: Field, storage: 
     # ------------------------------------------------------------ reference
 
     mount(router, field, storage)
+    mount_streams(router, field, storage, only)
 
     @router.get("/functions", dependencies=only(), responses=example({"functions": [
         {"name": "rsi", "library": "Beta", "example": "rsi(TP, 6)"}]}))
@@ -172,7 +175,10 @@ def make_router(check: Callable[[str, str | None], str], field: Field, storage: 
         t = next((t for t in pack if t["id"] == formula_id), None)
         if t is None:
             raise HTTPException(404, "No formula with that id")
-        known = body.stream in TICKERS if body.market else body.stream in field.names or body.stream in DERIVED
+        if body.market:
+            known = body.stream in TICKERS or body.stream in field.made("finance")
+        else:
+            known = body.stream in field.names or body.stream in DERIVED or body.stream in field.made()
         if not t["one_stream"] or not known:
             message = f"There is no stream called {body.stream}" if t["one_stream"] else f"{t['name']} needs more than one stream"
             return {"ok": False, "errors": [CalcError(message, None, "", "Binding").as_dict()], "stream": body.stream, "code": t["code"]}
@@ -195,7 +201,7 @@ def make_router(check: Callable[[str, str | None], str], field: Field, storage: 
         for tag in tags:
             if tag["type"] == "TST":
                 tag["group"] = "Beta test bench"
-        return {"tags": tags, "derived": DERIVED, "wells": wells, "limits": LIMITS}
+        return {"tags": tags + calculated_tags(field.made()), "derived": DERIVED, "wells": wells, "limits": LIMITS}
 
     @router.get("/series", dependencies=only("well", "tags"))
     def series(well: int = Query(ge=1, le=25, examples=[3]),
@@ -204,7 +210,7 @@ def make_router(check: Callable[[str, str | None], str], field: Field, storage: 
             data = WellData(field, well)
             out = {}
             for name in tag_names(tags):
-                val = data.alias(name)
+                val = resolve(data, name)
                 if val is None:
                     raise HTTPException(400, f"No measurement called {name}")
                 out[name] = {"kind": val.kind, "unit": val.unit, "values": plain(val)}

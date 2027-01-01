@@ -546,3 +546,73 @@ def beyond_usual(y, window="30d"):
 
 
 FUNCTIONS |= {"distance": distance, "beyond_usual": beyond_usual}
+
+
+# Pseudo-RSI and partial derivatives, straight from the definitions.
+def pseudo_rsi(x, bars=14, part="level", restart="4h"):
+    bars, answer = scalar(bars), [None] * len(x)
+    for run in runs(x, restart):
+        odds, pushes = 0.0, 0                      # distance from the middle, measured as the room used on each side
+        place = 50.0
+        for before_, j, step in prior_sizes(x, run, "10h"):
+            move = (x[j] - x[before_]) / step
+            keep = math.exp(-abs(move) / bars)
+            place = 100 - (100 - place) * keep if move > 0 else place * keep
+            pushes += 1
+            if pushes >= bars:
+                answer[j] = place if part == "level" else (100 - place) / bars
+    return answer
+
+
+def usable(window):
+    return max(20, math.ceil(size(window) / 4))
+
+
+def line(y, x, given, window, step, i):
+    """Least squares on the hourly changes in the window ending at i. Gives both slopes and the share explained."""
+    w, k, rows = size(window), size(step), []
+    for j in range(max(k, i - w + 1), i + 1):
+        ends = [s[j] for s in (y, x, given) if s is not None] + [s[j - k] for s in (y, x, given) if s is not None]
+        if None not in ends:
+            half = len(ends) // 2
+            rows.append([a - b for a, b in zip(ends[:half], ends[half:])])
+    if len(rows) < usable(window):
+        return None
+    mid = [st.fmean(c) for c in zip(*rows)]
+    c = lambda a, b: st.fmean((r[a] - mid[a]) * (r[b] - mid[b]) for r in rows)
+    if given is None:
+        if c(1, 1) <= 1e-12:
+            return None
+        bx, bz = c(0, 1) / c(1, 1), 0
+        part = bx * c(0, 1)
+    else:
+        size_ = c(1, 1) * c(2, 2) - c(1, 2) ** 2
+        if size_ <= 0.05 * c(1, 1) * c(2, 2) or min(c(1, 1), c(2, 2)) <= 1e-12:
+            return None
+        bx, bz = (c(0, 1) * c(2, 2) - c(0, 2) * c(1, 2)) / size_, (c(0, 2) * c(1, 1) - c(0, 1) * c(1, 2)) / size_
+        part = bx * c(0, 1) + bz * c(0, 2)
+    return bx, bz, min(100, max(0, 100 * part / c(0, 0))) if c(0, 0) > 1e-12 else None
+
+
+def fits(pick):
+    def run(y, x, given=None, window="7d", step="1h"):
+        gone = [None in (a, b) or (given is not None and given[i] is None) for i, (a, b) in enumerate(zip(y, x))]
+        found = [None if gone[i] else line(y, x, given, window, step, i) for i in range(len(y))]
+        return [None if f is None else f[pick] for f in found]
+    return run
+
+
+def leftover(y, x, given=None, window="7d", step="1h"):
+    answer = [None] * len(y)
+    streams = [s for s in (y, x, given) if s is not None]
+    for i in range(1, len(y)):
+        rows = [[s[j] for s in streams] for j in range(max(0, i - size(window)), i)]
+        rows, now = [r for r in rows if None not in r], [s[i] for s in streams]
+        fitted = None if None in now or len(rows) < usable(window) else line(y, x, given, window, step, i - 1)
+        if fitted:
+            away = [v - st.fmean(c) for v, c in zip(now, zip(*rows))]
+            answer[i] = away[0] - fitted[0] * away[1] - (fitted[1] * away[2] if given is not None else 0)
+    return answer
+
+
+FUNCTIONS |= {"pseudo_rsi": pseudo_rsi, "partial": fits(0), "explained": fits(2), "leftover": leftover}
