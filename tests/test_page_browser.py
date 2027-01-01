@@ -440,6 +440,26 @@ def test_a_stopped_machine_is_not_called_frozen(sites, visit):
     assert low == 0 and "Frozen" not in page.locator(".key-item").all_inner_texts()
 
 
+def test_streams_list_does_not_scroll_sideways_on_a_touch_laptop(sites, visit):
+    page = visit(sites["today"], has_touch=True, is_mobile=True, viewport={"width": 1440, "height": 900})
+    assert page.evaluate("matchMedia('(pointer: coarse)').matches")
+    page.add_style_tag(content="#streams-list { scrollbar-width: auto !important; } #streams-list::-webkit-scrollbar { width: 17px; }")
+    put(page, "Tubing Pressure", "134")
+    assert page.evaluate("(() => { const l = document.querySelector('#streams-list'); return l.scrollWidth - l.clientWidth; })()") == 0
+
+
+def test_a_layout_saved_before_lanes_gets_them(sites, visit):
+    page = visit(sites["today"])
+    page.wait_for_function("((JSON.parse(localStorage.getItem('fds-workbench')) || {}).layout || { axes: [] }).axes.length === 3")  # the page saves a moment after drawing
+    page.evaluate("""() => { const k = 'fds-workbench', s = JSON.parse(localStorage.getItem(k)); for (const a of s.layout.axes) delete a.lane; localStorage.setItem(k + '-old', JSON.stringify(s)); }""")
+    page.add_init_script("const o = localStorage.getItem('fds-workbench-old'); if (o) { localStorage.setItem('fds-workbench', o); localStorage.removeItem('fds-workbench-old'); }")
+    page.reload()
+    page.wait_for_selector(".stream .spark path")
+    page.wait_for_timeout(300)
+    main = page.evaluate(f"(({{ yAxis }}) => yAxis.filter((y) => y.show && y.name).map((y) => y.gridIndex))({CHART})")
+    assert len(main) == 3 and max(main.count(g) for g in main) == 2
+
+
 # ---------------------------------------------------------------- the agreed backend, by stand-in
 
 def test_default_beta_and_mine_stay_apart(sites, visit):
