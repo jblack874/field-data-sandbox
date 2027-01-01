@@ -51,7 +51,7 @@ Each one opens in the same tooltip as the Default formulas and draws on a synthe
 |---|---|
 | Page: stream switches, a formula dropdown on each stream, a formula builder in a side panel | Works |
 | Beta library with code cards, test streams with known shapes, tables and queries | Works on synthetic data |
-| Live synthetic data every 5 to 30 seconds | Works locally. A full night on Windows has not been run yet |
+| Live synthetic data every 2 to 30 seconds | Works locally. A full night on Windows has not been run yet |
 | Alarms that send a text | Planned |
 | Public hosting | Planned |
 | Paid data connections | Planned |
