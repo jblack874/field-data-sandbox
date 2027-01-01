@@ -464,7 +464,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     if (!S.signals) return [];
     const seen = new Map();
     for (const name of streams) {
-      const sig = S.signals[name], tag = S.tagByName[name]; if (!sig || !tag) continue;
+      const sig = S.signals[name], tag = S.tagByName[name]; if (!sig || !tag || tag.type === "CALC") continue; // a calculated stream that is warming up has not lost its signal
       for (const x of sig.intervals) {
         if (x.state === "LIVE" || x.state === "UNKNOWN" || x.start >= cutTime() || x.end <= from || x.start >= to) continue;
         const gap = x.state === "BRIEF_GAP" || x.state === "NO_SIGNAL", key = x.state === "FROZEN" ? `${name}${x.start}` : `${tag.type === "STK" ? name : tag.type}${x.state}${x.start}${x.end}`;
@@ -839,7 +839,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
         if (!pool.length) fill(list, h("p", { cls: "note" }, lib === "Beta" && !count1(lib) ? "The Beta formulas come with the backend update, which is not on this server yet." : lib === "Mine" && !count1(lib) ? "Nothing here yet. Build a formula in the Builder and save it to your library." : "No formula matches that search."));
         else fill(list, pool.map((f) => h("div", { cls: "item" }, h("div", { cls: "top" },
           h("button", { type: "button", cls: "star", "aria-label": `Favorite ${f.name}`, "aria-pressed": String(S.fav.includes(f.id)), onclick: (e) => { S.fav = S.fav.includes(f.id) ? S.fav.filter((x) => x !== f.id) : [...S.fav, f.id]; e.target.setAttribute("aria-pressed", String(S.fav.includes(f.id))); remember(); } }, "★"),
-          h("strong", { tabindex: 0, "data-tip": `formula:${f.id}:` }, `${f.id} ${f.name} `, P.beta(f)), P.oneStream(f) ? h("button", { type: "button", cls: "secondary chip", onclick: guard(async (e) => { if (f.preload && !finance()) await P.openFormula(f.id); else { const on = drawn().filter((k) => k.startsWith("tag:")); await P.openFormula(f.id, on.length ? on[0].slice(4) : home()); } }), title: f.preload && !finance() ? `Draws on ${f.preload.stream}, well ${f.preload.well}` : "Draws on the first stream that is on" }, "Draw it") : "", h("button", { type: "button", cls: "secondary chip", onclick: guard(async () => { const code = await P.startCode(f); S.recent = [f.id, ...S.recent.filter((x) => x !== f.id)].slice(0, 20); insertCode(code); remember(); }) }, "Add to code")),
+          h("strong", { tabindex: 0, "data-tip": `formula:${f.id}:` }, `${f.id} ${f.name} `, P.beta(f)), P.drawable(f) ? h("button", { type: "button", cls: "secondary chip", onclick: guard(async (e) => { if (f.preload && !finance()) await P.openFormula(f.id); else { const on = drawn().filter((k) => k.startsWith("tag:")); await P.openFormula(f.id, on.length ? on[0].slice(4) : home()); } }), title: f.preload && !finance() ? `Draws on ${f.preload.stream}, well ${f.preload.well}` : "Draws on the first stream that is on" }, "Draw it") : "", h("button", { type: "button", cls: "secondary chip", onclick: guard(async () => { const code = await P.startCode(f); S.recent = [f.id, ...S.recent.filter((x) => x !== f.id)].slice(0, 20); insertCode(code); remember(); }) }, "Add to code")),
           h("p", {}, h("code", {}, f.formula), f.unit ? ` ${f.unit}` : ""), h("p", {}, inBars(f.description)),
           h("details", {}, h("summary", {}, "Details"), h("p", {}, `Equipment: ${f.equipment.join(", ")}. `, f.windows.length ? `Looks back ${f.windows.map((w) => span(w)).join(", ")}. ` : "No history needed. ", f.choices.length ? `You choose: ${f.choices.join(", ")}.` : ""), f.limitations.map((x) => h("p", {}, inBars(x))), h("p", {}, "Any limit in this formula is an editable demonstration value, not an operating limit.")))));
       };
@@ -903,7 +903,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   const choiceBox = (title, text, names) => box((close) => [h("h2", {}, title), h("p", {}, text), h("div", { cls: "bar" }, names.map((n) => h("button", { type: "button", onclick: () => close(n) }, n)), h("button", { type: "button", cls: "secondary", onclick: () => close(null) }, "Cancel"))]);
   const askBox = (title, label, value = "") => box((close) => { const i = h("input", { value, maxlength: 80, style: { width: "100%" } }); return h("form", { onsubmit: (e) => { e.preventDefault(); close(i.value.trim()); } }, h("h2", {}, title), h("label", { cls: "field" }, label, i), h("div", { cls: "bar", style: { "margin-top": "12px" } }, h("button", { type: "submit" }, "Save"), h("button", { type: "button", cls: "secondary", onclick: () => close(null) }, "Cancel"))); });
   function pickMeasurement() {
-    const TYPE = { MTR: "Sales meter", POC: "Rodlift controller", CMP: "Compressor" };
+    const TYPE = S.page.GROUPS;
     return box((close) => {
       const list = h("div", { cls: "pick" }), q = h("input", { type: "search", placeholder: "Search", "aria-label": "Search measurements", style: { width: "100%" } });
       const update = () => fill(list, S.ref.tags.filter((t) => t.kind === "num" && matches(q.value, [t.title, TYPE[t.type], t.unit, ...t.names].join(" "))).map((t) => h("button", { type: "button", onclick: () => close(t.names[0]) }, `${t.title} (${t.unit})  `, h("span", { cls: "note" }, `${TYPE[t.type]}, ${t.names[0]} in code`))));
@@ -1012,6 +1012,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     for (const n of Object.keys(S.tagByName)) delete S.tagByName[n];
     for (const t of S.ref.tags) for (const n of t.names) S.tagByName[n] = t;
   }
+  async function reloadTags() { if (!finance()) S.opsRef = await api("/sandbox/workbench"); await useRef(); fillBuilder(); }
   /** Bring back one side exactly as it was left. */
   async function useMode() {
     const old = S.saved[S.mode] || {}, allowed = finance() ? ["hourly", "daily"] : S.opsRef.wells.map((w) => w.well);
@@ -1092,7 +1093,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   }
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => S.theme === "auto" && applyTheme());
 
-  const WB = { S, $, h, fill, api, guard, num, when, clock, hours, bars, span, inBars, finance, seriesPath, thisWell, home, setMode, css, palette, isDark, banner, remember, hooks, STEP, labelOf, dataOf, colorOf, addSeries, dropEmptyAxes, adoptSeries, loadRaw, draw: () => draw(), run, runSoon, drawn, spanAt, cutTime, inView, asSpans, tint, matches, setWell: (w) => setWell(w), setRange, moveReplay, renderReplay, renderLibrary, rebuildLibrary: () => { libraryBuilt = false; if (S.rightTab === "library") renderLibrary(); }, showRight, insertCode, hint, confirmBox, calcView, renderAxes, editor: () => editor, chart: () => chart, rows: () => rows, sizePanels: () => { if (editor) editor.refresh(); if (chart) chart.resize(); } };
+  const WB = { reloadTags, box, S, $, h, fill, api, guard, num, when, clock, hours, bars, span, inBars, finance, seriesPath, thisWell, home, setMode, css, palette, isDark, banner, remember, hooks, STEP, labelOf, dataOf, colorOf, addSeries, dropEmptyAxes, adoptSeries, loadRaw, draw: () => draw(), run, runSoon, drawn, spanAt, cutTime, inView, asSpans, tint, matches, setWell: (w) => setWell(w), setRange, moveReplay, renderReplay, renderLibrary, rebuildLibrary: () => { libraryBuilt = false; if (S.rightTab === "library") renderLibrary(); }, showRight, insertCode, hint, confirmBox, calcView, renderAxes, editor: () => editor, chart: () => chart, rows: () => rows, sizePanels: () => { if (editor) editor.refresh(); if (chart) chart.resize(); } };
   for (const part of window.FDS_PARTS || []) part(WB);
   S.theme = recall().theme || "auto"; applyTheme();
   let old = null; try { old = JSON.parse(sessionStorage.getItem("fds-session")); } catch { old = null; }

@@ -5,8 +5,8 @@
   const { S, $, h, fill, guard, finance } = WB, P = S.page;
   const CLOCK_ONLY = new Set(["previous_contract_day", "tag", "group"]); // need a clock, a device or a group of wells
 
-  /** Finance offers only what runs on a price: formulas that take any one stream. */
-  P.fits = (f) => !finance() || P.oneStream(f);
+  /** Finance offers only what runs on a price: formulas that take any one stream, or any two. B28 stays with the wells. */
+  P.fits = (f) => !finance() || P.oneStream(f) || (P.twoStream(f) && f.id !== "B28");
   P.fnFits = (f) => !finance() || (!CLOCK_ONLY.has(f.name) && !/^group_/.test(f.name));
   /** A function's example, with field tags swapped for tickers. */
   P.example = (text) => {

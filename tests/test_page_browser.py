@@ -561,7 +561,7 @@ def test_default_beta_and_mine_stay_apart(sites, visit):
     for library in ("Default", "Beta", "Mine"):
         page.click(f'.fx-menu .seg button:has-text("{library}")')
         found[library] = set(page.evaluate("[...document.querySelectorAll('[data-fx]')].map((x) => x.dataset.fx)"))
-    assert len(found["Default"]) == 53 and found["Beta"] == {"B03", "B05", "B08"} and not any(x.startswith("B") for x in found["Default"] | found["Mine"])
+    assert len(found["Default"]) == 60 and found["Beta"] == {"B03", "B05", "B08"} and not any(x.startswith("B") for x in found["Default"] | found["Mine"])
 
 
 def test_a_beta_formula_opens_on_its_own_stream_and_well(sites, visit):
