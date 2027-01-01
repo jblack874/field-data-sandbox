@@ -68,4 +68,4 @@ Needed before a formula can be drawn under Live now. Nothing here is built yet.
 4. Give a `result` the same `id` rule as a reading at that time, so `Last-Event-ID` never skips one.
 5. In `hello`, list the pairs that will be sent and the 15-minute step, so the page can say which formulas are live.
 
-The worker in pull request 9 already saves B33 for each bar and offers it through `Reader.attention(stream)`, so B33 can come first. Results arrive every 15 minutes, while readings arrive every 2 to 30 seconds. The page will draw them in a lane of their own and say so.
+The worker already saves B33 for each bar and offers it through `Reader.attention(stream)`, so B33 can come first. Results arrive every 15 minutes, while readings arrive every 2 to 30 seconds. The page will draw them in a lane of their own and say so.

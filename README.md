@@ -20,18 +20,21 @@ All field data is synthetic. The Finance streams use real prices that you save o
 
 ## Where it stands (1 January 2027)
 
-Last tested version: commit `6802b6e`. It passed 764 tests on Python 3.14 and 24 tests in a real browser, and it runs on a Windows 11 ARM laptop.
+Last tested version: `main` after pull requests #9, #10 and #11. It passed 828 tests on Python 3.14, plus the browser tests, on Linux. Windows has run everything up to commit `6802b6e`.
 
 | Works | Not done yet |
 |---|---|
-| Any of 508 streams on one chart, with a formula put on it from a menu | Formulas do not run on live readings yet. **Live now** shows the readings only |
-| Building, saving and editing your own formulas | The live worker does not run the Attention Alarm yet. It has two simple fixed-limit rules |
-| A tooltip on every formula, with its code in four forms | A full nine-hour night on Windows |
-| History in SQLite, and a synthetic live feed every 2 to 30 seconds | Texts, hosting and real data |
+| Any of 508 field streams or 6 stocks on one chart, with a formula put on it from a menu | Formulas do not run on live readings on the page yet. **Live now** shows the readings |
+| [Calculated streams](#calculated-streams): a saved result that a second formula can run on, up to 12 deep. **Save as stream** is under ⚙ on any formula, and in the builder | A full nine-hour night on Windows with the alarm warmed up |
+| Building, saving and editing your own formulas, each with a tooltip and its code in four forms. Formulas on two streams ask for the second one | Texts, hosting and real field data |
+| A synthetic live feed every 2 to 30 seconds. The [live worker](live/README.md#b33-attention-alarm) records the Attention Alarm | |
+| Saved stock prices as [Finance streams](#finance-streams) | |
 
-**Known weak spot.** The Attention Alarm misses faults on streams that swing with the time of day, such as coolant temperature. Comparing each reading with the same hour on earlier days is the next thing to try.
+**Known weak spots**
+- The Attention Alarm misses faults on streams that swing with the time of day, such as coolant temperature.
+- The 25 synthetic wells were generated one stream at a time, so partial derivatives between their streams read as noise. Use `BT_SLUG_TP`, `BT_SLUG_CP` and `BT_SLUG_Q`, or the stocks.
 
-**Next, in order:** run the Attention Alarm in the live worker, send formula results on live readings to the page, fix the daily swing, then the nine-hour run.
+**Next, in order:** real cases on wells and stocks, formula results on live readings, tune the alerts in standard deviations per stream, a 24-hour live run, then decide on paid hosting.
 
 ## Two formula libraries
 
