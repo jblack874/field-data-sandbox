@@ -14,25 +14,26 @@
 
 DP = TP - CP
 
-DP_FAST = rolling_avg(DP, "1h")
-DP_SLOW = rolling_avg(DP, "24h")
-DP_DEVIATION = abs(DP_FAST - DP_SLOW)
+# How far DP sits from its own normal, in standard deviations (SD) of its last 7 days.
+# The SD comes from percentiles, so one big event does not inflate it. The first answer comes after 3.5 days.
+DP_SD = abs(distance(DP, "7d"))
 
-# Limits you can also change below the editor. Demo values that suit the 7-day sample data.
-WATCH_ENTER = parameter("Watch enter", 0.6, unit="psi")
-WATCH_CLEAR = parameter("Watch clear", 0.4, unit="psi")
-WARN_ENTER = parameter("Warning enter", 1.2, unit="psi")
-WARN_CLEAR = parameter("Warning clear", 0.8, unit="psi")
-CRIT_ENTER = parameter("Critical enter", 1.7, unit="psi")
-CRIT_CLEAR = parameter("Critical clear", 1.2, unit="psi")
+# Limits you can also change below the editor. They are in SD, so they suit any well.
+# To see every state, change the first line to DP = BT_STAIRS, a test bench stream that steps down.
+WATCH_ENTER = parameter("Watch enter", 3, unit="SD")
+WATCH_CLEAR = parameter("Watch clear", 2, unit="SD")
+WARN_ENTER = parameter("Warning enter", 4, unit="SD")
+WARN_CLEAR = parameter("Warning clear", 2.5, unit="SD")
+CRIT_ENTER = parameter("Critical enter", 5, unit="SD")
+CRIT_CLEAR = parameter("Critical clear", 3, unit="SD")
 
 # Each level must hold before it turns on, and must drop below a lower limit before it turns off.
-WATCH_ON = hysteresis(DP_DEVIATION, enter=WATCH_ENTER, clear=WATCH_CLEAR, enter_for="15m", clear_for="30m")
-WARN_ON = hysteresis(DP_DEVIATION, enter=WARN_ENTER, clear=WARN_CLEAR, enter_for="30m", clear_for="30m")
-CRIT_ON = hysteresis(DP_DEVIATION, enter=CRIT_ENTER, clear=CRIT_CLEAR, enter_for="30m", clear_for="30m")
+WATCH_ON = hysteresis(DP_SD, enter=WATCH_ENTER, clear=WATCH_CLEAR, enter_for="30m", clear_for="30m")
+WARN_ON = hysteresis(DP_SD, enter=WARN_ENTER, clear=WARN_CLEAR, enter_for="30m", clear_for="30m")
+CRIT_ON = hysteresis(DP_SD, enter=CRIT_ENTER, clear=CRIT_CLEAR, enter_for="30m", clear_for="30m")
 
 PRESSURE_STATE = state(name="Pressure state", rules=[
-    ("UNKNOWN", NOT is_valid(DP_DEVIATION)),
+    ("UNKNOWN", NOT is_valid(DP_SD)),
     ("CRITICAL", CRIT_ON),
     ("WARNING", WARN_ON),
     ("WATCH", WATCH_ON),
@@ -40,14 +41,16 @@ PRESSURE_STATE = state(name="Pressure state", rules=[
 ])
 
 alarm(name="Pressure differential", when=PRESSURE_STATE == "CRITICAL",
-      message="Differential is far from its daily normal", acknowledge=True)
+      message="Differential is far from its own normal", acknowledge=True)
 
 output("DP", DP, unit="psi")
-output("DP deviation", DP_DEVIATION, unit="psi")
+output("DP SD", DP_SD, unit="SD")
 output("Pressure state", PRESSURE_STATE, type="state")
 overlay_state(PRESSURE_STATE, style="background_and_ribbon")
 `;
 
+  /** The starter as it was before 1 January 2027, with flat psi limits. A browser still holding it untouched gets the new one; edited code is left alone. */
+  const isOldStarter = (text) => { let x = 0; for (let i = 0; i < text.length; i++) x = (x * 31 + text.charCodeAt(i)) | 0; return text.length === 1625 && x === -1647110814; };
   const S = {
     token: null, company: "000", ref: null, functions: [], formulas: [], fnByName: {}, tagByName: {},
     well: 1, calc: null, savedSource: "", params: {}, result: null, resultCode: null, raw: {}, rawWell: null,
@@ -167,7 +170,11 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
       } catch { /* browser storage is a convenience only */ }
     }, 250);
   }
-  function recall() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
+  function recall() {
+    let old; try { old = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
+    if (old.source && !old.calc && isOldStarter(old.source)) old.source = STARTER;
+    return old;
+  }
 
   const layoutBody = () => ({ axes: S.axes, series: S.series, hiddenAuto: S.hiddenAuto, stateLine: S.stateLine, showRibbon: S.showRibbon, applied: S.applied, calcOn: S.calcOn, mode: S.mode });
   function useLayout(body) {
@@ -233,15 +240,23 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     }, h("strong", {}, `${e.category === "Warning" ? "Check" : `${e.category} error`}${e.line ? `, line ${e.line}` : ""}: `), e.message, e.hint ? h("span", {}, ` ${e.hint}`) : "")));
   }
 
+  /** What one SD is worth in the stream's own unit, when the code measures a result with distance(NAME, "7d") and publishes NAME. */
+  function oneSD() {
+    if (!S.result.parameters.some((p) => p.unit === "SD")) return null;
+    const m = editor.getValue().match(/^[^#\n]*\bdistance\(\s*(\w+)\s*,\s*"7d"\s*\)/m), out = m && S.result.outputs.find((o) => o.name === m[1] && o.kind === "num"), got = out && S.page.normalOf(out.values, S.cut ?? S.result.count);
+    return got && got.sd ? { ...got, name: out.name, unit: out.unit, place: finance() ? `${S.well} bars` : thisWell().name } : null;
+  }
   function renderParams() {
     if ($("params").contains(document.activeElement)) return;
+    const one = oneSD();
     fill($("params"), S.result.parameters.map((p) => h("label", { cls: p.value !== p.default ? "changed" : "", title: `Default ${p.default}. Set on line ${p.line}.` },
       p.label,
       h("input", { type: "number", step: "any", value: p.value, min: p.min, max: p.max, onchange: (e) => {
         const v = e.target.valueAsNumber;
         if (Number.isNaN(v) || v === p.default) delete S.params[p.label]; else S.params[p.label] = v;
         e.target.blur(); saveNote(); runSoon();
-      } }), p.unit ? h("span", { cls: "note" }, p.unit) : "")),
+      } }), p.unit ? h("span", { cls: "note" }, p.unit, one && p.unit === "SD" ? ` = ${num(p.value * one.sd, one.unit)}` : "") : "")),
+      one ? h("p", { cls: "note" }, `On ${one.place}, 1 SD of ${one.name} is ${num(one.sd, one.unit)} and its normal is ${num(one.middle, one.unit)}, from the ${span("7d")} before ${when(cutTime())}.`) : "",
       Object.keys(S.params).length ? h("button", { type: "button", cls: "link", onclick: () => { S.params = {}; saveNote(); runSoon(); } }, "Use defaults") : "");
   }
 
@@ -556,7 +571,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
         const s = S.series[key], d = dataOf(key), axis = r.axes.find((a) => a.id === s.axis), yi = yIndex[`a${s.axis}`], color = colorOf(s), limits = key.startsWith("out:") ? lines.filter((t) => t.output === key.slice(4)) : [];
         addLine(key, labelOf(key), d.values, x, yi, color, { color: S.stateLine === key ? undefined : color, width: s.width, type: s.dash, opacity: s.opacity }, { step: s.step ? "end" : false,
           markLine: limits.length ? { silent: true, animation: false, symbol: "none", data: limits.sort((p, q) => p.value - q.value).map((t, k) => ({ yAxis: t.value, name: `${t.state} ${t.role}`, lineStyle: { color: t.color, type: t.role === "clear" ? "dotted" : "dashed", width: 1.3 },
-            label: { color: text, fontSize: 10, position: "insideStartTop", distance: [6 + (k % 4) * 124, 1], formatter: `${t.state} ${t.role} ${+t.value.toFixed(3)}${t.unit ? ` ${t.unit}` : ""}` } })) } : undefined });
+            label: { color: text, fontSize: 10, position: "insideStartTop", distance: [6 + (k % Math.min(4, Math.max(1, Math.floor(($("chart").clientWidth - 140) / 124)))) * 124, 1], formatter: `${t.state} ${t.role} ${+t.value.toFixed(3)}${t.unit ? ` ${t.unit}` : ""}` } })) } : undefined });
         // Readings outside a fixed axis range are marked at the edge instead of silently disappearing.
         if ((axis.min !== null || axis.max !== null) && !axis.log) {
           const marksAt = [[], []]; let count = 0;
@@ -824,7 +839,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
         if (!pool.length) fill(list, h("p", { cls: "note" }, lib === "Beta" && !count1(lib) ? "The Beta formulas come with the backend update, which is not on this server yet." : lib === "Mine" && !count1(lib) ? "Nothing here yet. Build a formula in the Builder and save it to your library." : "No formula matches that search."));
         else fill(list, pool.map((f) => h("div", { cls: "item" }, h("div", { cls: "top" },
           h("button", { type: "button", cls: "star", "aria-label": `Favorite ${f.name}`, "aria-pressed": String(S.fav.includes(f.id)), onclick: (e) => { S.fav = S.fav.includes(f.id) ? S.fav.filter((x) => x !== f.id) : [...S.fav, f.id]; e.target.setAttribute("aria-pressed", String(S.fav.includes(f.id))); remember(); } }, "★"),
-          h("strong", { tabindex: 0, "data-tip": `formula:${f.id}:` }, `${f.id} ${f.name} `, P.beta(f)), P.oneStream(f) ? h("button", { type: "button", cls: "secondary chip", onclick: guard(async (e) => { if (f.preload && !finance()) await P.openFormula(f.id); else { const on = drawn().filter((k) => k.startsWith("tag:")); await P.openFormula(f.id, on.length ? on[0].slice(4) : home()); } }), title: f.preload && !finance() ? `Draws on ${f.preload.stream}, well ${f.preload.well}` : "Draws on the first stream that is on" }, "Draw it") : "", h("button", { type: "button", cls: "secondary chip", onclick: () => { S.recent = [f.id, ...S.recent.filter((x) => x !== f.id)].slice(0, 20); insertCode(f.code); remember(); } }, "Add to code")),
+          h("strong", { tabindex: 0, "data-tip": `formula:${f.id}:` }, `${f.id} ${f.name} `, P.beta(f)), P.oneStream(f) ? h("button", { type: "button", cls: "secondary chip", onclick: guard(async (e) => { if (f.preload && !finance()) await P.openFormula(f.id); else { const on = drawn().filter((k) => k.startsWith("tag:")); await P.openFormula(f.id, on.length ? on[0].slice(4) : home()); } }), title: f.preload && !finance() ? `Draws on ${f.preload.stream}, well ${f.preload.well}` : "Draws on the first stream that is on" }, "Draw it") : "", h("button", { type: "button", cls: "secondary chip", onclick: guard(async () => { const code = await P.startCode(f); S.recent = [f.id, ...S.recent.filter((x) => x !== f.id)].slice(0, 20); insertCode(code); remember(); }) }, "Add to code")),
           h("p", {}, h("code", {}, f.formula), f.unit ? ` ${f.unit}` : ""), h("p", {}, inBars(f.description)),
           h("details", {}, h("summary", {}, "Details"), h("p", {}, `Equipment: ${f.equipment.join(", ")}. `, f.windows.length ? `Looks back ${f.windows.map((w) => span(w)).join(", ")}. ` : "No history needed. ", f.choices.length ? `You choose: ${f.choices.join(", ")}.` : ""), f.limitations.map((x) => h("p", {}, inBars(x))), h("p", {}, "Any limit in this formula is an editable demonstration value, not an operating limit.")))));
       };
