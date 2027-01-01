@@ -25,6 +25,7 @@
   <script src="/static/page-tips.js" defer></script>
   <script src="/static/page-builder.js" defer></script>
   <script src="/static/page-live.js" defer></script>
+  <script src="/static/page-now.js" defer></script>
   <script src="/static/workbench.js" defer></script>
 </head>
 <body>
@@ -68,9 +69,11 @@
         <select id="sel-csv" aria-label="Download CSV"><option value="">Download CSV</option><option value="view">Visible range</option><option value="all">All data</option></select>
         <button id="btn-full" type="button" class="secondary">Fullscreen</button>
       </div>
-      <div class="bar replay" aria-label="Replay">
+      <div class="bar replay" aria-label="History, replay and live">
+        <div class="seg" id="time-mode" role="group" aria-label="History or live readings" hidden></div>
+        <div class="bar" id="now-bar" hidden></div>
         <span id="mode" class="mode">HISTORICAL</span>
-        <button id="btn-play" type="button" class="secondary chip">Play as live</button>
+        <button id="btn-play" type="button" class="secondary chip">Replay</button>
         <button id="btn-back" type="button" class="secondary chip" aria-label="Previous reading" disabled>◀</button>
         <button id="btn-next" type="button" class="secondary chip" aria-label="Next reading" disabled>▶</button>
         <input id="replay-at" type="range" min="1" max="1" value="1" aria-label="Replay position" disabled>
@@ -80,11 +83,12 @@
           <option value="24">6 hours per second</option><option value="96">1 day per second</option>
         </select>
         <label class="inline"><input id="chk-follow" type="checkbox" checked> Follow</label>
-        <button id="btn-stop" type="button" class="secondary chip" disabled>Back to historical</button>
+        <button id="btn-stop" type="button" class="secondary chip" disabled>End replay</button>
       </div>
       <div id="badges" class="badges" aria-live="polite"></div>
       <div id="axes-panel" class="panel axes" hidden></div>
       <div id="live" class="live" role="status" hidden></div>
+      <div id="now" class="now" hidden><div id="now-note"></div><div id="now-chart" role="img" aria-label="Live readings"></div></div>
       <div class="chart-wrap"><div id="chart" class="chart" role="img" aria-label="Trend chart"></div><div id="learn" class="learn"></div></div>
       <div id="key" class="key" aria-label="What the colors and lines mean"></div>
       <p id="chart-note" class="note"></p>

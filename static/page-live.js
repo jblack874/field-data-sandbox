@@ -1,5 +1,6 @@
 "use strict";
-/* Live mode (GET /stream) and the service strip (GET /health). With neither on the server, "Play as live" replays the file as before.
+/* Replay over the server's feed (GET /stream) and the service strip (GET /health). With neither on the server, Replay steps through the file here.
+   Real live readings are in page-now.js.
 
    The feed replays data the server already holds and no function looks ahead, so a result is shown once the feed reaches its time
    and equals what a live run would have given at that reading. */
@@ -12,7 +13,7 @@
     const el = $("live"); el.hidden = !feed; if (!feed) return;
     const now = Date.now(), quiet = (now - feed.seen) / 1000, due = (STEP / 1000) / feed.speed, since = feed.reading ? (now - feed.readingAt) / 1000 : null;
     const state = !feed.open ? (feed.tries > 0 ? "stopped" : "late") : feed.reading === null ? "late" : quiet > 40 ? "stopped" : since > Math.max(5, due * 2.5) ? "late" : "live";
-    const word = { live: "Live", late: feed.reading === null ? "Connecting" : "Late", stopped: "Stopped, reconnecting" }[state];
+    const word = { live: "Replaying", late: feed.reading === null ? "Connecting" : "Late", stopped: "Stopped, reconnecting" }[state];
     el.className = `live live-${state}`;
     fill(el, h("span", { cls: "live-dot" }), h("strong", {}, word), feed.reading ? ` Latest reading is from ${when(feed.reading)}, received ${since < 2 ? "just now" : since < 120 ? `${Math.round(since)} s ago` : `${Math.round(since / 60)} min ago`}.` : "");
   }

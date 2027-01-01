@@ -24,14 +24,14 @@ Last tested version: commit `6802b6e`. It passed 764 tests on Python 3.14 and 24
 
 | Works | Not done yet |
 |---|---|
-| Any of 508 streams on one chart, with a formula put on it from a menu | The page does not show the live worker's readings. **Play as live** replays the history file |
+| Any of 508 streams on one chart, with a formula put on it from a menu | Formulas do not run on live readings yet. **Live now** shows the readings only |
 | Building, saving and editing your own formulas | The live worker does not run the Attention Alarm yet. It has two simple fixed-limit rules |
 | A tooltip on every formula, with its code in four forms | A full nine-hour night on Windows |
 | History in SQLite, and a synthetic live feed every 2 to 30 seconds | Texts, hosting and real data |
 
 **Known weak spot.** The Attention Alarm misses faults on streams that swing with the time of day, such as coolant temperature. Comparing each reading with the same hour on earlier days is the next thing to try.
 
-**Next, in order:** show the live readings on the page, run the Attention Alarm in the live worker, fix the daily swing, then the nine-hour run.
+**Next, in order:** run the Attention Alarm in the live worker, send formula results on live readings to the page, fix the daily swing, then the nine-hour run.
 
 ## Two formula libraries
 
@@ -86,7 +86,7 @@ Only the code is stored, so a stream follows the well on screen, and changing on
 |---|---|
 | Page: stream switches, a formula dropdown on each stream, a formula builder in a side panel | Works |
 | Beta library with code cards, test streams with known shapes, tables and queries | Works on synthetic data |
-| Live synthetic data every 2 to 30 seconds | The server makes it. The page does not show it yet |
+| Live synthetic data every 2 to 30 seconds | **Live now** in the Workbench draws it as it arrives |
 | Alarms that send a text | Planned |
 | Public hosting | Planned |
 | Paid data connections | Planned |
@@ -136,7 +136,7 @@ Write a calculation in the browser, see it drawn with the measurements it uses, 
 | Dashboard | Works. Alerts appear once a detector run is in `results/` |
 | Workbench | Works: calculations, 200 formulas, states on the chart, alarms, replay, compare, revisions |
 | Beta momentum library | Works on synthetic data. Accuracy not claimed |
-| Live synthetic feed and overnight run | Works in short runs on the server. Not shown on the page, and nine hours on Windows not run yet |
+| Live synthetic feed and overnight run | Works in short runs, and shows under **Live now**. Nine hours on Windows not run yet |
 | Texts, hosting, TimescaleDB, Redis, Redpanda | Planned or untested drafts |
 | Synthetic data | Works |
 | Baseline detector and engine adapter | Works on data the puller has stored |

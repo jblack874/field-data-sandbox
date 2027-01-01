@@ -47,12 +47,12 @@ def test_a_test_bench_stream_draws(sites, visit):
     assert "tag:BT_HARD_DROP" in series(page)
 
 
-def test_play_as_live_uses_the_real_feed(sites, visit):
+def test_replay_uses_the_real_feed(sites, visit):
     page = visit(sites["today"])
     asked = []
     page.on("request", lambda r: asked.append(r.url) if "/sandbox/stream" in r.url else None)
     page.click("#btn-play")
-    page.wait_for_function("document.querySelector('#live') && /^Live/.test(document.querySelector('#live').innerText.trim())", timeout=15000)
+    page.wait_for_function("document.querySelector('#live') && /^Replaying/.test(document.querySelector('#live').innerText.trim())", timeout=15000)
     assert asked
     assert "SQLite" in page.inner_text("#services")
     page.click("#btn-play")
