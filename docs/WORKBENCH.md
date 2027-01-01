@@ -37,20 +37,18 @@ On the 7-day sample data.
 
 1. Press **Code** at the top of the page and turn **Calculation in the code panel** on. A starter calculation is already in the editor. Click **New** to begin with a short one instead.
 2. You now have `DP = TP - CP`: tubing pressure minus casing pressure. It is drawn as soon as you stop typing, with both sources behind it.
-3. Add a rolling average and how far the pressure sits from it. Type this under the `DP` line:
+3. Add how far the pressure sits from its own normal, in standard deviations (SD). `distance` divides by this well's own SD over the last 7 days, taken from percentiles so one big event does not inflate it. Type this under the `DP` line:
    ```
-   DP_FAST = rolling_avg(DP, "1h")
-   DP_SLOW = rolling_avg(DP, "24h")
-   DEV = abs(DP_FAST - DP_SLOW)
-   output("DEV", DEV, unit="psi")
+   DP_SD = abs(distance(DP, "7d"))
+   output("DP SD", DP_SD, unit="SD")
    ```
 4. Now turn the deviation into a state. These lines go at the end:
    ```
-   WATCH = hysteresis(DEV, enter=15, clear=10, enter_for="15m", clear_for="30m")
-   CRIT = hysteresis(DEV, enter=25, clear=15, enter_for="30m", clear_for="30m")
+   WATCH = hysteresis(DP_SD, enter=3, clear=2, enter_for="30m", clear_for="30m")
+   CRIT = hysteresis(DP_SD, enter=5, clear=3, enter_for="30m", clear_for="30m")
 
    S = state(name="Pressure state", rules=[
-       ("UNKNOWN", NOT is_valid(DEV)),
+       ("UNKNOWN", NOT is_valid(DP_SD)),
        ("CRITICAL", CRIT),
        ("WATCH", WATCH),
        ("NORMAL", True),
@@ -58,15 +56,21 @@ On the 7-day sample data.
    output("State", S, type="state")
    overlay_state(S, style="background_and_ribbon")
    ```
-   The background and the ribbon under the chart now show the state. The first 18 hours read UNKNOWN, because the 24-hour average needs that much history. The rest of the 7-day sample reads NORMAL: the 1-hour average never gets more than about 3 psi from the 24-hour one, and WATCH needs 15.
-5. To see every state, change the first line to `DP = BT_DOUBLE_DOWN`. This is a test bench stream that falls 24 psi, rests, and falls again. The state goes from NORMAL to WATCH to CRITICAL and back. Dashed lines are the limits that turn a level on, dotted lines are the ones that turn it off.
+   The background and the ribbon under the chart now show the state. The first 3.5 days read UNKNOWN, because `distance` needs half of its 7 days before it answers. The rest of the 7-day sample reads NORMAL. No well passes 2.1 SD, and WATCH needs 3.
+5. To see the states change, set the first line to `DP = BT_STAIRS`. This is a test bench stream that steps down. The state goes NORMAL, WATCH, CRITICAL and back. It clears after about a day and a half while the pressure is still low: see the note below. Dashed lines are the limits that turn a level on, dotted lines are the ones that turn it off.
 6. Move the pointer along the chart. The box shows every value, the state, how long it has lasted and the reason. Click to see each rule, its result and its timers.
 7. Add an alarm: `alarm(name="Pressure differential", when=S == "CRITICAL", acknowledge=True)`. It appears under **Alarms**. Click one to zoom to it.
-8. Give the calculation a name and press **Save**. Change `enter=25` to `enter=20`, then open **Compare** and pick revision 1 to see exactly where the two disagree.
+8. Give the calculation a name and press **Save**. Change `enter=5` to `enter=8`, then open **Compare** and pick revision 1 to see exactly where the two disagree.
 9. Put the first line back to `DP = TP - CP`, open **All wells** and run it. `TP` and `CP` switch to each well's own equipment. Click a row to open that well.
 10. Press **Play as live** to replay the history. Nothing after the replay time is shown.
 
-The starter calculation has a third level between the two: WARNING at 20 psi, clearing at 13. On 90-day data from `gen_data.py` the same limits stay NORMAL about 99% of the time and pick out the large moves. `gen_data.py` replaces the files in `data/`.
+The starter calculation has a third level between the two: WARNING at 4 SD, clearing at 2.5. The limit boxes below its code also show what each limit is worth in psi on the well you have open.
+
+**A level that stays changed becomes the new normal.** Once about a sixth of the 7 days sits at the new level, the SD widens and the alarm clears. On the test bench that takes one to one and a half days, even though the pressure never came back. NORMAL here means "like the last 7 days", not "back where it was".
+
+**Formulas 161 to 168 and 177** have flat limits in the library. Put one on a stream and its limits start at that stream's own normal plus or minus 3 SD, from its last 7 days. Formulas 167 and 168 clear at 2 SD. Formula 177 starts at 3 SD of the hourly change in tubing minus casing. Edit them under **⚙**. Until you do, they follow the well you open.
+
+On 90-day data from `gen_data.py` the same SD limits read NORMAL about 95% of the time, and UNKNOWN for the first 3.5 days. `gen_data.py` replaces the files in `data/`.
 
 ## The language
 

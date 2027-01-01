@@ -13,26 +13,26 @@
 
 DP = TP - CP
 
-DP_FAST = rolling_avg(DP, "1h")
-DP_SLOW = rolling_avg(DP, "24h")
-DP_DEVIATION = abs(DP_FAST - DP_SLOW)
+# How far DP sits from its own normal, in standard deviations (SD) of its last 7 days.
+# The SD comes from percentiles, so one big event does not inflate it. The first answer comes after 3.5 days.
+DP_SD = abs(distance(DP, "7d"))
 
-# Limits you can also change below the editor. The 7-day sample never reaches them.
-# To see every state, change the first line to DP = BT_DOUBLE_DOWN, a test bench stream that falls twice.
-WATCH_ENTER = parameter("Watch enter", 15, unit="psi")
-WATCH_CLEAR = parameter("Watch clear", 10, unit="psi")
-WARN_ENTER = parameter("Warning enter", 20, unit="psi")
-WARN_CLEAR = parameter("Warning clear", 13, unit="psi")
-CRIT_ENTER = parameter("Critical enter", 25, unit="psi")
-CRIT_CLEAR = parameter("Critical clear", 15, unit="psi")
+# Limits you can also change below the editor. They are in SD, so they suit any well.
+# To see every state, change the first line to DP = BT_STAIRS, a test bench stream that steps down.
+WATCH_ENTER = parameter("Watch enter", 3, unit="SD")
+WATCH_CLEAR = parameter("Watch clear", 2, unit="SD")
+WARN_ENTER = parameter("Warning enter", 4, unit="SD")
+WARN_CLEAR = parameter("Warning clear", 2.5, unit="SD")
+CRIT_ENTER = parameter("Critical enter", 5, unit="SD")
+CRIT_CLEAR = parameter("Critical clear", 3, unit="SD")
 
 # Each level must hold before it turns on, and must drop below a lower limit before it turns off.
-WATCH_ON = hysteresis(DP_DEVIATION, enter=WATCH_ENTER, clear=WATCH_CLEAR, enter_for="15m", clear_for="30m")
-WARN_ON = hysteresis(DP_DEVIATION, enter=WARN_ENTER, clear=WARN_CLEAR, enter_for="30m", clear_for="30m")
-CRIT_ON = hysteresis(DP_DEVIATION, enter=CRIT_ENTER, clear=CRIT_CLEAR, enter_for="30m", clear_for="30m")
+WATCH_ON = hysteresis(DP_SD, enter=WATCH_ENTER, clear=WATCH_CLEAR, enter_for="30m", clear_for="30m")
+WARN_ON = hysteresis(DP_SD, enter=WARN_ENTER, clear=WARN_CLEAR, enter_for="30m", clear_for="30m")
+CRIT_ON = hysteresis(DP_SD, enter=CRIT_ENTER, clear=CRIT_CLEAR, enter_for="30m", clear_for="30m")
 
 PRESSURE_STATE = state(name="Pressure state", rules=[
-    ("UNKNOWN", NOT is_valid(DP_DEVIATION)),
+    ("UNKNOWN", NOT is_valid(DP_SD)),
     ("CRITICAL", CRIT_ON),
     ("WARNING", WARN_ON),
     ("WATCH", WATCH_ON),
@@ -40,17 +40,16 @@ PRESSURE_STATE = state(name="Pressure state", rules=[
 ])
 
 alarm(name="Pressure differential", when=PRESSURE_STATE == "CRITICAL",
-      message="Differential is far from its daily normal", acknowledge=True)
+      message="Differential is far from its own normal", acknowledge=True)
 
 output("DP", DP, unit="psi")
-output("DP deviation", DP_DEVIATION, unit="psi")
+output("DP SD", DP_SD, unit="SD")
 output("Pressure state", PRESSURE_STATE, type="state")
 overlay_state(PRESSURE_STATE, style="background_and_ribbon")
 `;
 
-  /** The starter as it was before 1 January 2027. A browser still holding it untouched gets the new limits; edited code is left alone. */
-  const OLD_LIMITS = { "Watch enter": "0.6", "Watch clear": "0.4", "Warning enter": "1.2", "Warning clear": "0.8", "Critical enter": "1.7", "Critical clear": "1.2" };
-  const OLD_STARTER = STARTER.replace(/never reaches them\.\n#.*\n/, "\n").replace("The 7-day sample \n", "Demo values that suit the 7-day sample data.\n").replace(/parameter\("([^"]+)", \d+/g, (_, name) => `parameter("${name}", ${OLD_LIMITS[name]}`);
+  /** The starter as it was before 1 January 2027, with flat psi limits. A browser still holding it untouched gets the new one; edited code is left alone. */
+  const isOldStarter = (text) => { let x = 0; for (let i = 0; i < text.length; i++) x = (x * 31 + text.charCodeAt(i)) | 0; return text.length === 1625 && x === -1647110814; };
   const S = {
     token: null, company: "000", ref: null, functions: [], formulas: [], fnByName: {}, tagByName: {},
     well: 1, calc: null, savedSource: "", params: {}, result: null, resultCode: null, raw: {}, rawWell: null,
@@ -150,7 +149,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   }
   function recall() {
     let old; try { old = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
-    if (old.source === OLD_STARTER && !old.calc) old.source = STARTER;
+    if (old.source && !old.calc && isOldStarter(old.source)) old.source = STARTER;
     return old;
   }
 
@@ -216,15 +215,23 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     }, h("strong", {}, `${e.category === "Warning" ? "Check" : `${e.category} error`}${e.line ? `, line ${e.line}` : ""}: `), e.message, e.hint ? h("span", {}, ` ${e.hint}`) : "")));
   }
 
+  /** What one SD is worth in the stream's own unit, when the code measures a result with distance(NAME, "7d") and publishes NAME. */
+  function oneSD() {
+    if (!S.result.parameters.some((p) => p.unit === "SD")) return null;
+    const m = editor.getValue().match(/^[^#\n]*\bdistance\(\s*(\w+)\s*,\s*"7d"\s*\)/m), out = m && S.result.outputs.find((o) => o.name === m[1] && o.kind === "num"), got = out && S.page.normalOf(out.values, S.cut ?? S.result.count);
+    return got && got.sd ? { ...got, name: out.name, unit: out.unit, place: S.ref.wells[S.well - 1].name || `well ${S.well}` } : null;
+  }
   function renderParams() {
     if ($("params").contains(document.activeElement)) return;
+    const one = oneSD();
     fill($("params"), S.result.parameters.map((p) => h("label", { cls: p.value !== p.default ? "changed" : "", title: `Default ${p.default}. Set on line ${p.line}.` },
       p.label,
       h("input", { type: "number", step: "any", value: p.value, min: p.min, max: p.max, onchange: (e) => {
         const v = e.target.valueAsNumber;
         if (Number.isNaN(v) || v === p.default) delete S.params[p.label]; else S.params[p.label] = v;
         e.target.blur(); saveNote(); runSoon();
-      } }), p.unit ? h("span", { cls: "note" }, p.unit) : "")),
+      } }), p.unit ? h("span", { cls: "note" }, p.unit, one && p.unit === "SD" ? ` = ${num(p.value * one.sd, one.unit)}` : "") : "")),
+      one ? h("p", { cls: "note" }, `On ${one.place}, 1 SD of ${one.name} is ${num(one.sd, one.unit)} and its normal is ${num(one.middle, one.unit)}, from the 7 days before ${when(cutTime())}.`) : "",
       Object.keys(S.params).length ? h("button", { type: "button", cls: "link", onclick: () => { S.params = {}; saveNote(); runSoon(); } }, "Use defaults") : "");
   }
 
@@ -803,7 +810,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
         if (!pool.length) fill(list, h("p", { cls: "note" }, lib === "Beta" && !count1(lib) ? "The Beta formulas come with the backend update, which is not on this server yet." : lib === "Mine" && !count1(lib) ? "Nothing here yet. Build a formula in the Builder and save it to your library." : "No formula matches that search."));
         else fill(list, pool.map((f) => h("div", { cls: "item" }, h("div", { cls: "top" },
           h("button", { type: "button", cls: "star", "aria-label": `Favorite ${f.name}`, "aria-pressed": String(S.fav.includes(f.id)), onclick: (e) => { S.fav = S.fav.includes(f.id) ? S.fav.filter((x) => x !== f.id) : [...S.fav, f.id]; e.target.setAttribute("aria-pressed", String(S.fav.includes(f.id))); remember(); } }, "★"),
-          h("strong", { tabindex: 0, "data-tip": `formula:${f.id}:` }, `${f.id} ${f.name} `, P.beta(f)), P.oneStream(f) ? h("button", { type: "button", cls: "secondary chip", onclick: guard(async (e) => { if (f.preload) await P.openFormula(f.id); else { const on = drawn().filter((k) => k.startsWith("tag:")); await P.openFormula(f.id, on.length ? on[0].slice(4) : "TP"); } }), title: f.preload ? `Draws on ${f.preload.stream}, well ${f.preload.well}` : "Draws on the first stream that is on" }, "Draw it") : "", h("button", { type: "button", cls: "secondary chip", onclick: () => { S.recent = [f.id, ...S.recent.filter((x) => x !== f.id)].slice(0, 20); insertCode(f.code); remember(); } }, "Add to code")),
+          h("strong", { tabindex: 0, "data-tip": `formula:${f.id}:` }, `${f.id} ${f.name} `, P.beta(f)), P.oneStream(f) ? h("button", { type: "button", cls: "secondary chip", onclick: guard(async (e) => { if (f.preload) await P.openFormula(f.id); else { const on = drawn().filter((k) => k.startsWith("tag:")); await P.openFormula(f.id, on.length ? on[0].slice(4) : "TP"); } }), title: f.preload ? `Draws on ${f.preload.stream}, well ${f.preload.well}` : "Draws on the first stream that is on" }, "Draw it") : "", h("button", { type: "button", cls: "secondary chip", onclick: guard(async () => { const code = await P.startCode(f); S.recent = [f.id, ...S.recent.filter((x) => x !== f.id)].slice(0, 20); insertCode(code); remember(); }) }, "Add to code")),
           h("p", {}, h("code", {}, f.formula), f.unit ? ` ${f.unit}` : ""), h("p", {}, f.description),
           h("details", {}, h("summary", {}, "Details"), h("p", {}, `Equipment: ${f.equipment.join(", ")}. `, f.windows.length ? `Looks back ${f.windows.join(", ")}. ` : "No history needed. ", f.choices.length ? `You choose: ${f.choices.join(", ")}.` : ""), f.limitations.map((x) => h("p", {}, x)), h("p", {}, "Any limit in this formula is an editable demonstration value, not an operating limit.")))));
       };

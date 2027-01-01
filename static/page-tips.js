@@ -95,9 +95,10 @@
       const f = P.formula(a); if (!f) return null;
       const tip = f.tip || {}, windows = f.windows && f.windows.length ? `Looks back ${f.windows.join(", ")}.` : "", stream = b || (f.preload && f.preload.stream) || "TP";
       const holder = h("div", { cls: "picture" }), code = h("div", {}), demo = f.demo;
-      if (demo && demo.input) fill(holder, picture(demo.input, demo.output, WB.css("--accent"), "Made-up signal")); else if (P.oneStream(f)) demoOf(`f${f.id}${stream}${f.formula}`, P.codeOf({ fid: f.id, stream, windows: {} }), stream, holder);
+      if (demo && demo.input) fill(holder, picture(demo.input, demo.output, WB.css("--accent"), "Made-up signal")); else if (P.oneStream(f)) demoOf(`f${f.id}${stream}${f.formula}`, P.withStart(P.codeOf({ fid: f.id, stream, windows: {} }), f, stream), stream, holder);
+      const own = P.startsFromNormal(f), misleads = tip.misleads && own ? tip.misleads.replace(/ ?(The starting limit of \d+ is an example|Check the units before using the example range of \d+ to \d+)\./, "").trim() : tip.misleads;
       return [h("h2", {}, f.name, " ", P.beta(f)), h("p", {}, f.description), holder,
-        h("dl", {}, part("High means", tip.high), part("Low means", tip.low), part("When it misleads", tip.misleads || (f.limitations || []).map((x) => x.replace(/^\w+: /, "")).join(" ")), part("History needed", tip.history || windows)),
+        h("dl", {}, part("High means", tip.high), part("Low means", tip.low), part("When it misleads", misleads || (f.limitations || []).map((x) => x.replace(/^\w+: /, "")).join(" ")), part("History needed", tip.history || windows), own ? part("Limits", "Start at 3 SD from this stream's own normal, from its last 7 days. You can edit them.") : ""),
         h("button", { type: "button", cls: "secondary chip", "aria-expanded": "false", onclick: (e) => { const open = !code.firstChild; fill(code, open ? codeCard(f, stream) : ""); e.currentTarget.setAttribute("aria-expanded", String(open)); } }, "Code"), code];
     }
     if (kind === "fn") {

@@ -6,9 +6,11 @@ backend has not added yet. The stand-in only proves that the page reads the agre
 """
 import json
 import os
+import re
 import socket
 import threading
 import time
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -21,6 +23,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from playwright.sync_api import Error, sync_playwright
 
 import app as server
+from calc.data import WellData
 
 START, STEP, DAYS = pd.Timestamp("2026-06-01"), 900, 20
 N = DAYS * 96
@@ -460,24 +463,93 @@ def test_a_layout_saved_before_lanes_gets_them(sites, visit):
     assert len(main) == 3 and max(main.count(g) for g in main) == 2
 
 
-def test_an_untouched_old_starter_gets_the_new_limits_and_edited_code_does_not(sites, visit):
+def test_an_untouched_old_starter_is_replaced_and_edited_code_is_not(sites, visit):
     page = visit(sites["today"])
     page.wait_for_function("(JSON.parse(localStorage.getItem('fds-workbench')) || {}).source")
     new = page.evaluate("JSON.parse(localStorage.getItem('fds-workbench')).source")
-    old = new
-    for name, was, now in (("Watch enter", "0.6", "15"), ("Watch clear", "0.4", "10"), ("Warning enter", "1.2", "20"), ("Warning clear", "0.8", "13"), ("Critical enter", "1.7", "25"), ("Critical clear", "1.2", "15")):
-        assert f'parameter("{name}", {now},' in new
-        old = old.replace(f'parameter("{name}", {now},', f'parameter("{name}", {was},')
-    lines = old.split("\n")
-    at = next(i for i, x in enumerate(lines) if x.startswith("# Limits you can"))
-    lines[at:at + 2] = ["# Limits you can also change below the editor. Demo values that suit the 7-day sample data."]
-    old = "\n".join(lines)
+    old = (Path(__file__).parent / "old_starter.txt").read_text(encoding="utf-8")
     page.add_init_script("const o = sessionStorage.getItem('put'); if (o) { const s = JSON.parse(localStorage.getItem('fds-workbench')); s.source = o; localStorage.setItem('fds-workbench', JSON.stringify(s)); sessionStorage.removeItem('put'); }")
     for put_back, expect in ((old, new), (old + "# mine\n", old + "# mine\n")):
         page.evaluate("(x) => sessionStorage.setItem('put', x)", put_back)
         page.reload()
         page.wait_for_selector(".stream .spark path")
         assert page.evaluate("document.querySelector('#editor .CodeMirror').CodeMirror.getValue()") == expect
+
+
+def readings(name, well):
+    return np.asarray(WellData(server.field, well).alias(name).full(N), dtype=float)
+
+
+def own_normal(values):
+    """Normal and SD from the 7 days before the last reading, worked out here with numpy rather than with the page's code."""
+    known = values[:-1][-672:]
+    low, middle, high = np.quantile(known[~np.isnan(known)], [0.16, 0.5, 0.84])
+    return middle, (high - low) / 2
+
+
+def put_on(page, title, fid):
+    page.click(f'button[aria-label="Put a formula on {title}"]')
+    page.click(f'[data-fx="{fid}"]')
+    page.wait_for_function("(id) => (JSON.parse(localStorage.getItem('fds-workbench')).layout.applied || []).some((a) => a.fid === id && Object.keys(a.params).length)", arg=fid)
+    return applied(page)[-1]["params"]
+
+
+def applied(page):
+    return page.evaluate("JSON.parse(localStorage.getItem('fds-workbench')).layout.applied")
+
+
+def test_flat_limits_start_from_the_streams_own_normal(sites, visit):
+    page = visit(sites["today"])
+    middle, sd = own_normal(readings("CP", 1))
+    for fid, signs in {"161": {"High limit": 3}, "162": {"Low limit": -3}, "163": {"Low limit": -3, "High limit": 3}, "164": {"Low limit": -3, "High limit": 3}, "165": {"High limit": 3},
+                       "166": {"Low limit": -3}, "167": {"High limit": 3, "Low limit": 2}, "168": {"Low limit": -3, "High limit": -2}}.items():
+        params = put_on(page, "Casing Pressure", fid)
+        assert set(params) == set(signs), fid
+        for label, n in signs.items():
+            assert params[label] == pytest.approx(middle + n * sd, abs=0.06 * sd), (fid, label)
+
+
+def test_started_limits_follow_the_well_until_they_are_edited(sites, visit):
+    page = visit(sites["today"])
+    first = put_on(page, "Casing Pressure", "161")["High limit"]
+    page.select_option("#sel-well", "3")
+    page.wait_for_function("(was) => JSON.parse(localStorage.getItem('fds-workbench')).layout.applied[0].params['High limit'] !== was", arg=first)
+    middle, sd = own_normal(readings("CP", 3))
+    assert applied(page)[0]["params"]["High limit"] == pytest.approx(middle + 3 * sd, abs=0.06 * sd)
+    page.click('button[aria-label="Settings for High Threshold"]')
+    box = page.locator(".settings input[type=number]")
+    box.fill("500")
+    box.press("Tab")
+    page.wait_for_function("JSON.parse(localStorage.getItem('fds-workbench')).layout.applied[0].params['High limit'] === 500")
+    page.select_option("#sel-well", "1")
+    page.wait_for_function("JSON.parse(localStorage.getItem('fds-workbench')).well === 1")
+    page.wait_for_timeout(500)
+    assert applied(page)[0]["params"]["High limit"] == 500
+    page.click(".settings button:has-text('Use ')")
+    page.wait_for_function("JSON.parse(localStorage.getItem('fds-workbench')).layout.applied[0].params['High limit'] !== 500")
+    assert applied(page)[0]["params"]["High limit"] == first
+
+
+def test_177_goes_in_the_code_with_its_own_limit(sites, visit):
+    page = visit(sites["today"])
+    page.click("#btn-code")
+    page.click("#right-tabs button:has-text('Formula library')")
+    page.fill("#tab-library input[type=search]", "Rapid Pressure Differential")
+    page.click("#tab-library .item button:text-is('Add to code')")
+    page.wait_for_function("document.querySelector('#editor .CodeMirror').CodeMirror.getValue().includes('Largest hourly change')")
+    code = page.evaluate("document.querySelector('#editor .CodeMirror').CodeMirror.getValue()")
+    dp = readings("TP", 1) - readings("CP", 1)
+    middle, sd = own_normal(np.r_[[np.nan] * 4, dp[4:] - dp[:-4]])
+    assert float(re.search(r'parameter\("Largest hourly change", ([\d.]+)', code)[1]) == pytest.approx(abs(middle) + 3 * sd, abs=0.06 * sd)
+
+
+def test_sd_limits_also_show_in_psi(sites, visit):
+    page = visit(sites["today"])
+    page.click("#btn-code")
+    page.click("text=Calculation in the code panel") if not page.locator("#params input").count() else None
+    page.wait_for_function("document.querySelector('#params').textContent.includes('1 SD of DP is')")
+    sd = own_normal(readings("TP", 1) - readings("CP", 1))[1]
+    assert float(re.search(r"SD = ([\d.]+) psi", page.inner_text("#params"))[1]) == pytest.approx(3 * sd, rel=0.02)
 
 
 # ---------------------------------------------------------------- the agreed backend, by stand-in

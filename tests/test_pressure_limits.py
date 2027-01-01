@@ -34,20 +34,23 @@ def sample(tmp_path_factory):
 
 
 def test_the_limits_joe_set():
-    found = {name: float(value) for name, value in re.findall(r'parameter\("([^"]+)", ([\d.]+)', STARTER)}
-    assert found == {"Watch enter": 15, "Watch clear": 10, "Warning enter": 20, "Warning clear": 13, "Critical enter": 25, "Critical clear": 15}
+    found = {name: (float(value), unit) for name, value, unit in re.findall(r'parameter\("([^"]+)", ([\d.]+), unit="(\w+)"', STARTER)}
+    assert found == {"Watch enter": (3, "SD"), "Watch clear": (2, "SD"), "Warning enter": (4, "SD"), "Warning clear": (2.5, "SD"), "Critical enter": (5, "SD"), "Critical clear": (3, "SD")}
+    assert 'DP_SD = abs(distance(DP, "7d"))' in STARTER
+    assert STARTER.count('enter_for="30m", clear_for="30m"') == 3
 
 
 def test_every_well_in_the_sample_reads_normal_once_it_has_history(sample):
     for well in sample.wells():
-        spans = report(evaluate(sample, STARTER, well))["states"][0]["intervals"]
+        got = report(evaluate(sample, STARTER, well))
+        spans = got["states"][0]["intervals"]
         assert [s["state"] for s in spans] == ["UNKNOWN", "NORMAL"], well
-        assert (spans[0]["end"] - spans[0]["start"]) / 3_600_000 < 19
-        assert not report(evaluate(sample, STARTER, well))["alarms"]
+        assert 84 <= (spans[0]["end"] - spans[0]["start"]) / 3_600_000 <= 85  # 3.5 days
+        assert not got["alarms"]
 
 
 def test_every_state_shows_on_the_test_bench(sample):
-    got = report(evaluate(sample, STARTER.replace("DP = TP - CP", "DP = BT_DOUBLE_DOWN"), 1))
+    got = report(evaluate(sample, STARTER.replace("DP = TP - CP", "DP = BT_STAIRS"), 1))
     words = [s["state"] for s in got["states"][0]["intervals"]]
     assert words == ["UNKNOWN", "NORMAL", "WATCH", "WARNING", "CRITICAL", "WARNING", "WATCH", "NORMAL"]
     assert len(got["alarms"]) == 1

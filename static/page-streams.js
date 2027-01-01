@@ -85,7 +85,55 @@
   const windowsOf = (f) => [...new Set([...f.code.matchAll(/"(\d+(?:m|h|d))"/g)].map((m) => m[1]))];
   const keyOf = (item) => JSON.stringify([item.fid, item.stream, item.params, item.windows, S.well, (formula(item.fid) || {}).code]);
 
+  // ---------------------------------------------------------------- limits that start from the stream's own normal
+
+  /** The library formulas whose limits are flat numbers, and where each limit starts: normal plus this many SD. The clearing limit of 167 and 168 sits at 2, as in Pressure watch. */
+  const FROM_NORMAL = { 161: { high: 3 }, 162: { low: -3 }, 163: { low: -3, high: 3 }, 164: { low: -3, high: 3 }, 165: { high: 3 }, 166: { low: -3 }, 167: { high: 3, low: 2 }, 168: { low: -3, high: -2 }, 177: { change: 3 } };
+  /** Normal and SD from the 7 days of readings before a slot, the way distance() works them out on the server: the middle value, and half the spread of the middle 68%. */
+  function normalOf(values, before) {
+    const known = values.slice(Math.max(0, before - 1 - 672), Math.max(0, before - 1)).filter((v) => typeof v === "number").sort((p, q) => p - q); if (known.length < 20) return null;
+    const q = (p) => { const at = p * (known.length - 1), i = Math.floor(at); return known[i] + (at - i) * ((known[i + 1] ?? known[i]) - known[i]); }, sd = (q(0.84) - q(0.16)) / 2;
+    return { middle: q(0.5), sd: sd > 1e-12 ? sd : 0, count: known.length };
+  }
+  const tidy = (v, sd) => +v.toFixed(Math.min(8, Math.max(0, 1 - Math.floor(Math.log10(sd)))));
+  const labelsOf = (f) => [...f.code.matchAll(/parameter\("([^"]+)"/g)].map((m) => m[1]);
+  /** Starting limits for a formula on a stream of this well, or null when the stream has too few readings or never moves. */
+  function limitsFor(f, stream) {
+    const plan = FROM_NORMAL[f.id]; if (!plan) return null;
+    let values = (S.raw[stream] || {}).values;
+    if (plan.change) { const a = S.raw.TP, b = S.raw.CP; if (!a || !b) return null; const dp = a.values.map((v, i) => (v === null || b.values[i] === null ? null : v - b.values[i])); values = dp.map((v, i) => (i < 4 || v === null || dp[i - 4] === null ? null : v - dp[i - 4])); }
+    const got = values && normalOf(values, end()); if (!got || !got.sd) return null;
+    const params = {};
+    for (const label of labelsOf(f)) { const n = plan.change ? plan.change : /^low/i.test(label) ? plan.low : plan.high; params[label] = tidy((plan.change ? Math.abs(got.middle) : got.middle) + n * got.sd, got.sd); }
+    return { ...got, params };
+  }
+  /** Limits nobody has edited follow the well. An edited limit stays as typed. */
+  async function startLimits(item, f) {
+    if (!f || !FROM_NORMAL[f.id]) return;
+    if (item.own === undefined) item.own = !Object.keys(item.params).length; // put on before limits started this way
+    if (!item.own || item.ownWell === S.well) return;
+    await haveReadings([item.stream]); const got = limitsFor(f, item.stream); item.params = got ? got.params : {}; item.ownWell = got ? S.well : null; item.normal = got && { middle: got.middle, sd: got.sd }; WB.remember();
+  }
+  /** Readings of this well for the named streams, fetched if the page does not hold them yet. */
+  async function haveReadings(names) {
+    const well = S.well; if (S.rawWell === well && names.every((n) => S.raw[n])) return;
+    const got = await api(`/sandbox/series?well=${well}&tags=${encodeURIComponent(names.join(","))}`); if (S.well !== well) return;
+    if (S.rawWell !== well) { S.raw = {}; S.rawWell = well; }
+    Object.assign(S.raw, got.series);
+  }
+  /** The library's code for the code panel, with the starting limits written in. The library itself is not changed. */
+  async function startCode(f) {
+    if (!FROM_NORMAL[f.id]) return f.code;
+    const stream = (f.code.match(/^X\s*=\s*(\w+)/m) || [])[1] || "TP", need = FROM_NORMAL[f.id].change ? ["TP", "CP"] : [stream];
+    await haveReadings(need); return withStart(f.code, f, stream);
+  }
+  function withStart(code, f, stream) {
+    const got = limitsFor(f, stream); if (!got) return code;
+    return code.replace(/parameter\("([^"]+)", [-\d.]+/g, (all, label) => (label in got.params ? `parameter("${label}", ${got.params[label]}` : all));
+  }
+
   async function runItem(item) {
+    await startLimits(item, formula(item.fid));
     const k = keyOf(item), f = formula(item.fid), had = done.get(item.id);
     if (had && had.key === k && !had.error) return;
     if (!f) { done.set(item.id, { key: k, error: "This formula is no longer in the library." }); return; }
@@ -270,7 +318,13 @@
     const again = guard(async () => { WB.remember(); await runItem(a); WB.draw(); render(true); });
     const ps = (got && got.parameters) || [], low = ps.find((p) => /^low/i.test(p.label)), high = ps.find((p) => /^high/i.test(p.label)), raw = S.raw[a.stream], windows = windowsOf(f);
     let fit = "";
-    if (raw && raw.kind === "num" && (low || high)) {
+    const own = limitsFor(f, a.stream), from = FROM_NORMAL[f.id], sign = (n) => `${n > 0 ? "+" : "−"} ${Math.abs(n)} SD`;
+    if (own) {
+      const has = ps.length && ps.every((p) => p.value === own.params[p.label]), n = a.own && a.normal ? a.normal : own;
+      fit = h("p", { cls: "note" }, a.own ? `Started from this stream's own last 7 days: normal ${num(n.middle)}, 1 SD ${num(n.sd)}. ` : `Edited. This stream's normal is ${num(own.middle)} and 1 SD is ${num(own.sd)}. `, labelsOf(f).map((l) => `${l}: normal ${sign(/^low/i.test(l) ? from.low : from.high)}.`).join(" "), " ",
+        has ? "" : h("button", { type: "button", cls: "link small", onclick: () => { a.own = true; a.ownWell = null; again(); } }, `Use ${Object.values(own.params).map((v) => num(v)).join(" and ")}`));
+    } else if (from) fit = h("p", { cls: "note" }, `${titleOf(a.stream)} has too few readings, or never changes, so there is no normal to start from. Set the limits by hand.`);
+    else if (raw && raw.kind === "num" && (low || high)) {
       const known = raw.values.filter((v) => v !== null).sort((p, q) => p - q), q = (x) => +known[Math.floor(x * (known.length - 1))].toPrecision(4);
       if (known.length && (low || high) && ((high && high.value > known[known.length - 1]) || (high && high.value < known[0]) || (low && low.value < known[0]) || (low && low.value > known[known.length - 1]))) {
         fit = h("p", { cls: "note" }, `This stream runs from ${num(known[0])} to ${num(known[known.length - 1])}, so these limits may never be crossed. `,
@@ -278,7 +332,7 @@
       }
     }
     return h("div", { cls: "settings" },
-      ps.map((p) => h("label", {}, p.label, h("input", { type: "number", step: "any", value: p.value, min: p.min, max: p.max, onchange: (e) => { const v = e.target.valueAsNumber; if (Number.isNaN(v) || v === p.default) delete a.params[p.label]; else a.params[p.label] = v; again(); } }), p.unit || "")),
+      ps.map((p) => h("label", {}, p.label, h("input", { type: "number", step: "any", value: p.value, min: p.min, max: p.max, onchange: (e) => { const v = e.target.valueAsNumber; if (Number.isNaN(v) || v === p.default) delete a.params[p.label]; else a.params[p.label] = v; if (FROM_NORMAL[f.id]) a.own = false; again(); } }), p.unit || "")),
       windows.map((w, i) => h("label", {}, windows.length > 1 ? `Time span ${i + 1}` : "Time span", h("select", { onchange: (e) => { a.windows = { ...a.windows }; if (e.target.value === w) delete a.windows[w]; else a.windows[w] = e.target.value; again(); } },
         [...new Set([w, ...SPANS])].sort((p, q) => SPANS.indexOf(p) - SPANS.indexOf(q)).map((o) => h("option", { value: o, selected: (a.windows[w] || w) === o }, o === w ? `${o} (as written)` : o))))),
       !ps.length && !windows.length ? h("p", { cls: "note" }, "This formula has nothing to set.") : "", fit,
@@ -355,5 +409,5 @@
   $("btn-streams").addEventListener("click", () => { S.streamsOpen = !S.streamsOpen; render(true); WB.remember(); WB.sizePanels(); });
   $("btn-formulas").addEventListener("click", (e) => menu(e.currentTarget, null));
 
-  Object.assign(S.page, { formula, library, oneStream, contract2, titleOf, colorFor, isOn, setStream, apply, openFormula: open, codeOf, runAll, renderStreams: render, spark, WORDS, wordAt, beta, blankWhy, shape, menu, closeMenu, done, bench: () => bench, GROUPS, SPANS });
+  Object.assign(S.page, { formula, library, oneStream, contract2, titleOf, colorFor, isOn, setStream, apply, startCode, withStart, startsFromNormal: (f) => Boolean(FROM_NORMAL[f.id]), normalOf, openFormula: open, codeOf, runAll, renderStreams: render, spark, WORDS, wordAt, beta, blankWhy, shape, menu, closeMenu, done, bench: () => bench, GROUPS, SPANS });
 });
