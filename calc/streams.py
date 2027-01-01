@@ -8,7 +8,7 @@ from __future__ import annotations
 import ast
 import json
 import re
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 
 from fastapi import Body, HTTPException, Path
 from pydantic import BaseModel, FiniteFloat
@@ -17,6 +17,7 @@ from pydantic import Field as Limit
 from calc.data import DERIVED, WellData
 from calc.engine import LIMITS, Runner, parse
 from calc.functions import REGISTRY
+from calc.market import TICKERS, MarketData
 from calc.values import CalcError
 
 NAME = r"^[A-Za-z][A-Za-z0-9_]{1,39}$"
@@ -32,6 +33,7 @@ class Stream(BaseModel, extra="forbid"):
     title: str = Limit("", max_length=80)
     description: str = Limit("", max_length=1000)
     well: int = Limit(1, ge=1, le=25)
+    market: Literal["hourly", "daily"] | None = None  # set it to save a stream on the Finance side
 
 
 EXAMPLE = {"name": "TP_DISTANCE", "title": "Tubing distance", "source": 'X = TP\nD = distance(X, "7d")\noutput("Distance", D)', "params": {}, "description": "", "well": 3}
@@ -43,11 +45,13 @@ class Streams:
     def __init__(self, storage: Any):
         self.storage = storage
 
-    def all(self) -> dict[str, dict[str, Any]]:
+    def all(self, side: str | None = None) -> dict[str, dict[str, Any]]:
+        """By name. Operations streams follow the well and Finance streams follow the bars, so each side lists its own."""
         with self.storage.open() as db:
             if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'my_stream'").fetchone():
                 return {}
-            return {r["name"]: json.loads(r["body"]) for r in db.execute("SELECT name, body FROM my_stream ORDER BY name")}
+            found = {r["name"]: json.loads(r["body"]) for r in db.execute("SELECT name, body FROM my_stream ORDER BY name")}
+        return {n: s for n, s in found.items() if side in (None, s["side"])}
 
     def put(self, item: dict[str, Any]) -> None:
         with self.storage.open() as db:
@@ -85,32 +89,36 @@ def resolve(data: WellData, name: str) -> Any:
     val = data.alias(name)
     if val is not None:
         return val
-    if name not in DERIVED and name not in getattr(data.field, "made", dict)():
+    if name not in getattr(data.field, "made", dict)() and (name not in DERIVED or isinstance(data, MarketData)):
         return None
     return Runner(f'output("value", {name})', data).run().outputs["value"]
 
 
-def tags(made: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+def tags(made: dict[str, dict[str, Any]], built_in: bool = True) -> list[dict[str, Any]]:
     """Entries for the streams list, shaped like the measured tags."""
     base = {"type": "CALC", "group": "Calculated", "kind": "num"}
     return [base | {"names": [n], "field": n, "title": title, "unit": unit, "built_in": True, "source": f'output("{n}", {DERIVED[n]})', "params": {}, "uses": [],
-                    "inputs": inputs(DERIVED[n], made)} for n, (title, unit) in BUILT_IN.items()] + [
-        base | {"names": [n], "field": n, "title": s["title"] or n, "unit": s["unit"], "kind": s["kind"], "built_in": False, "description": s["description"],
+                    "inputs": inputs(DERIVED[n], made)} for n, (title, unit) in BUILT_IN.items() if built_in] + [
+        base | {"names": [n], "field": n, "title": s["title"] or n, "unit": s["unit"], "kind": s["kind"], "built_in": False, "side": s["side"], "description": s["description"],
                 "source": s["source"], "params": s["params"], "uses": sorted(names_used(s["source"]) & made.keys()), "inputs": inputs(s["source"], made)}
         for n, s in made.items()]
 
 
 def mount_streams(router: Any, field: Any, storage: Callable[[], Any], only: Callable[..., list]) -> None:
-    field.made = lambda: Streams(storage()).all()
+    field.made = lambda side="ops": Streams(storage()).all(side)
 
     def check(body: Stream, old: str | None = None) -> dict[str, Any]:
-        made = Streams(storage()).all()
-        if body.name != old and (body.name in made or body.name in field.names or body.name in DERIVED or body.name in REGISTRY or body.name.upper() in TAKEN
-                                 or body.name.lower() in {n.lower() for n in made}):
+        every, side = Streams(storage()).all(), "finance" if body.market else "ops"
+        if old and every[old]["side"] != side:
+            raise HTTPException(422, "A stream stays on the side it was made on. Save a new one instead.")
+        made = {n: s for n, s in every.items() if s["side"] == side}
+        if body.name != old and (body.name in every or body.name in TICKERS or body.name in field.names or body.name in DERIVED or body.name in REGISTRY or body.name.upper() in TAKEN
+                                 or body.name.lower() in {n.lower() for n in every}):
             raise HTTPException(409, f"{body.name} is already in use. Pick another name.")
-        item = {"name": body.name, "title": body.title.strip(), "description": body.description, "source": body.source, "params": body.params}
+        item = {"name": body.name, "title": body.title.strip(), "description": body.description, "source": body.source, "params": body.params, "side": side}
         try:
-            runner = Runner(body.source, WellData(field, body.well), body.params, body.name, None, storage().saved_code)
+            data = MarketData(body.market, lambda: made) if body.market else WellData(field, body.well)
+            runner = Runner(body.source, data, body.params, body.name, None, storage().saved_code)
             runner.shared.made = made | {body.name: item}
             runner.shared.making.append(body.name)
             outputs = runner.run().outputs
@@ -129,14 +137,14 @@ def mount_streams(router: Any, field: Any, storage: Callable[[], Any], only: Cal
                       + [c["name"] for c in storage().list() if word.search(c["source"])])
 
     def entry(name: str) -> dict[str, Any]:
-        found = next((t for t in tags(Streams(storage()).all()) if t["names"] == [name] and not t["built_in"]), None)
+        found = next((t for t in tags(Streams(storage()).all(), built_in=False) if t["names"] == [name]), None)
         if found is None:
             raise HTTPException(404, f"There is no calculated stream called {name}")
         return found
 
     @router.get("/streams", dependencies=only())
     def list_streams() -> dict[str, Any]:
-        """Calculated streams, built-in ones first."""
+        """Calculated streams on both sides, built-in ones first."""
         return {"streams": tags(Streams(storage()).all())}
 
     @router.post("/streams", dependencies=only(), status_code=201)

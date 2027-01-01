@@ -83,3 +83,8 @@ button.add { min-height: 28px; padding: 3px 10px; font-size: 12.5px; } .code-hea
 @media (max-width: 560px) { .step { grid-template-columns: 34px minmax(0, 1fr); } .step-side { grid-column: 2; text-align: left; } }
 @media (pointer: coarse) { .stream { min-height: 40px; grid-template-columns: 28px minmax(0, 1fr) 28px 80px 10px 32px; gap: 4px; } .applied .line { min-height: 38px; } button.icon, button.fx { min-height: 36px; min-width: 32px; } button.icon.info { min-width: 28px; min-height: 28px; } }
 @media (prefers-reduced-motion: reduce) { .panel-builder { animation: none; } button.switch span { transition: none; } }
+
+.mode-switch { margin: 10px 10px 0; } .mode-switch button { flex: 1; min-height: 30px; }
+#interval button { min-height: 28px; padding: 3px 10px; font-size: 12px; }
+.market-empty { padding: 32px; max-width: 640px; } .market-empty h2 { margin: 0 0 8px; font-size: 18px; } .market-empty p { margin: 0 0 12px; } .market-empty pre { margin: 0 0 12px; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; font: 13px/1.6 var(--mono); overflow-x: auto; }
+.work.no-prices .left, .work.no-prices .right, .work.no-prices .split, .work.no-prices .streams-head, .work.no-prices .streams-list { display: none !important; }

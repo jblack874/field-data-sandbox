@@ -2,9 +2,9 @@
 /* The streams list, the formula dropdown on each stream, and the formulas put on streams.
    The server runs every formula. This file asks for results, keeps them, and describes the chart rows. */
 (window.FDS_PARTS = window.FDS_PARTS || []).push((WB) => {
-  const { S, $, h, fill, api, guard, num, STEP, hooks, matches } = WB;
+  const { S, $, h, fill, api, guard, num, STEP, hooks, matches, inBars, finance } = WB;
   const P_ = S.page;
-  const GROUPS = { MTR: "Sales meter", POC: "Rodlift controller", CMP: "Compressor", TST: "Beta test bench" };
+  const GROUPS = { MTR: "Sales meter", POC: "Rodlift controller", CMP: "Compressor", TST: "Beta test bench", STK: "Stocks, closing price" };
   const LIBRARIES = ["Default", "Beta", "Mine"];
   const SPANS = ["15m", "30m", "1h", "2h", "3h", "6h", "12h", "24h", "48h", "72h", "7d", "15d", "30d"];
   const done = new Map(); // applied formula id -> { key, pending | error | out, parameters }
@@ -43,7 +43,7 @@
   async function preload() {
     const well = S.well, all = S.ref.tags.map((t) => t.names[0]).filter((n) => !S.raw[n]);
     for (let i = 0; i < all.length; i += 30) {
-      const got = await api(`/sandbox/series?well=${well}&tags=${encodeURIComponent(all.slice(i, i + 30).join(","))}`);
+      const got = await api(WB.seriesPath(all.slice(i, i + 30)));
       if (S.well !== well) return;
       if (S.rawWell !== well) { S.raw = {}; S.rawWell = well; }
       for (const [n, v] of Object.entries(got.series)) if (!S.raw[n]) S.raw[n] = v;
@@ -120,7 +120,7 @@
   /** A Beta formula opened with no stream chosen draws on the stream and well it was made to be seen on. */
   async function open(fid, stream) {
     const f = formula(fid); let to = stream;
-    if (!to && f.preload) {
+    if (!to && f.preload && !finance()) {
       to = f.preload.stream;
       if (!S.tagByName[to]) throw new Error(`${f.name} opens on ${to}, and this server has no stream called ${to}.`);
       if (f.preload.well && f.preload.well !== S.well) await WB.setWell(f.preload.well);
@@ -129,8 +129,8 @@
     return apply(fid, S.tagByName[to].names[0]);
   }
 
-  const days = (x) => `${+x.toFixed(1)} day${+x.toFixed(1) === 1 ? "" : "s"}`;
-  const span = (hoursBack) => (hoursBack >= 48 ? days(hoursBack / 24) : `${+hoursBack.toFixed(1)} hours`);
+  const days = (x) => finance() ? WB.bars(x * 96) : `${+x.toFixed(1)} day${+x.toFixed(1) === 1 ? "" : "s"}`;
+  const span = (hoursBack) => (finance() ? WB.bars(hoursBack * 4) : hoursBack >= 48 ? days(hoursBack / 24) : `${+hoursBack.toFixed(1)} hours`);
   function blankWhy(out, stream, f) {
     const [a, b] = WB.inView(), raw = S.raw[stream], v = out.values;
     for (let i = a; i < b; i++) if (v[i] !== null) return "";
@@ -140,7 +140,7 @@
       if (raw && raw.values.every((x) => x === null)) return `${titleOf(stream)} has no readings on this well.`;
       if (first >= 0) return `Needs ${span(need)} of history. The replay has not reached that yet.`;
       if (raw && raw.kind === "num" && new Set(raw.values.filter((x) => x !== null)).size === 1) return `${titleOf(stream)} never changes in this file, so there is nothing to measure.`;
-      return f && f.tip && f.tip.history ? f.tip.history : "No result: every reading came out missing. Hover the formula name for what it needs.";
+      return f && f.tip && f.tip.history ? inBars(f.tip.history) : "No result: every reading came out missing. Hover the formula name for what it needs.";
     }
     if (first >= b) return `Needs ${span(need)} of history first. It starts at ${WB.when(S.result.start + first * STEP)}.`;
     return "No result in this stretch: readings are missing here.";
@@ -210,14 +210,14 @@
 
   const toggle = (on, label, color, act, focus) => h("button", { type: "button", cls: "switch", role: "switch", "aria-checked": String(on), "aria-label": label, style: { "--c": color }, "data-focus": focus, onclick: act }, h("span", {}));
   const beta = (f) => (f && library(f) === "Beta" ? h("span", { cls: "beta" }, "Beta") : f && library(f) === "Mine" ? h("span", { cls: "beta mine" }, "Mine") : "");
-  const device = (type) => { const w = S.ref.wells[S.well - 1]; return w && w.devices[type] ? w.devices[type] : type === "TST" ? 90001 : ""; };
+  const device = (type) => { const w = WB.thisWell(); return type === "STK" ? "" : w && w.devices[type] ? w.devices[type] : type === "TST" ? 90001 : ""; };
 
   let signature = "";
   function render(force) {
     const host = $("streams"); if (!S.result || !S.ref) return;
     $("app").classList.toggle("no-streams", !S.streamsOpen); $("btn-streams").setAttribute("aria-pressed", String(S.streamsOpen));
     if (!S.streamsOpen) return;
-    const now = JSON.stringify([S.well, S.cut, S.result.count, view, S.calcOn, S.theme, S.isDark, Object.entries(S.series).map(([k, s]) => [k, s.visible, s.slot, s.color]), S.applied, [...done].map(([k, d]) => [k, d.key, d.pending, d.error]), Object.keys(S.raw).length, Boolean(S.signals), Object.keys(bench).length]);
+    const now = JSON.stringify([S.mode, S.well, S.cut, S.result.count, view, S.calcOn, S.theme, S.isDark, Object.entries(S.series).map(([k, s]) => [k, s.visible, s.slot, s.color]), S.applied, [...done].map(([k, d]) => [k, d.key, d.pending, d.error]), Object.keys(S.raw).length, Boolean(S.signals), Object.keys(bench).length]);
     if (now === signature && !force) return;
     const active = document.activeElement, editing = host.contains(active) && active.matches("input[type=number], select");
     if (editing && !force) return;
@@ -280,7 +280,7 @@
     return h("div", { cls: "settings" },
       ps.map((p) => h("label", {}, p.label, h("input", { type: "number", step: "any", value: p.value, min: p.min, max: p.max, onchange: (e) => { const v = e.target.valueAsNumber; if (Number.isNaN(v) || v === p.default) delete a.params[p.label]; else a.params[p.label] = v; again(); } }), p.unit || "")),
       windows.map((w, i) => h("label", {}, windows.length > 1 ? `Time span ${i + 1}` : "Time span", h("select", { onchange: (e) => { a.windows = { ...a.windows }; if (e.target.value === w) delete a.windows[w]; else a.windows[w] = e.target.value; again(); } },
-        [...new Set([w, ...SPANS])].sort((p, q) => SPANS.indexOf(p) - SPANS.indexOf(q)).map((o) => h("option", { value: o, selected: (a.windows[w] || w) === o }, o === w ? `${o} (as written)` : o))))),
+        [...new Set([w, ...SPANS])].sort((p, q) => SPANS.indexOf(p) - SPANS.indexOf(q)).map((o) => h("option", { value: o, selected: (a.windows[w] || w) === o }, `${WB.span(o)}${o === w ? " (as written)" : ""}`))))),
       !ps.length && !windows.length ? h("p", { cls: "note" }, "This formula has nothing to set.") : "", fit,
       h("button", { type: "button", cls: "secondary chip", onclick: guard(() => S.page.openInBuilder(a)) }, "Open in builder"));
   }
@@ -302,9 +302,9 @@
     const list = h("div", { cls: "fx-list", role: "listbox", "aria-label": "Formulas" }), seg = h("div", { cls: "seg", role: "group", "aria-label": "Library" });
     const q = h("input", { type: "search", placeholder: "Search formulas", "aria-label": "Search formulas" });
     const draw = () => {
-      fill(seg, LIBRARIES.map((l) => h("button", { type: "button", "aria-pressed": String(l === state.lib), onclick: () => { state.lib = S.page.lastLibrary = l; draw(); q.focus(); } }, `${l} ${S.formulas.filter((f) => library(f) === l && oneStream(f)).length}`)));
+      fill(seg, LIBRARIES.map((l) => h("button", { type: "button", "aria-pressed": String(l === state.lib), onclick: () => { state.lib = S.page.lastLibrary = l; draw(); q.focus(); } }, `${l} ${S.formulas.filter((f) => library(f) === l && oneStream(f) && P_.fits(f)).length}`)));
       const kind = state.stream ? S.tagByName[state.stream].kind : "num";
-      const pool = S.formulas.filter((f) => library(f) === state.lib && oneStream(f) && accepts(f, kind) && matches(state.q, [f.id, f.name, f.description, f.formula, f.category].join(" ")));
+      const pool = S.formulas.filter((f) => library(f) === state.lib && oneStream(f) && P_.fits(f) && accepts(f, kind) && matches(state.q, [f.id, f.name, f.description, f.formula, f.category].join(" ")));
       const used = new Set(), take = (fs) => fs.filter((f) => f && pool.includes(f) && !used.has(f.id) && used.add(f.id));
       const sections = [["Favorites", take(S.fav.map(formula))], ["Recently used", take(S.recent.slice(0, 5).map(formula))], ...[...new Set(pool.map((f) => f.category))].map((c) => [c, take(pool.filter((f) => f.category === c))])].filter(([, fs]) => fs.length);
       const empty = { Default: "No formula matches that search.", Beta: contract2() ? "No Beta formula matches that search." : "The Beta formulas come with the backend update, which is not on this server yet.", Mine: "Nothing here yet. Build a formula in the Builder and save it to your library." };
@@ -312,12 +312,12 @@
         state.lib === "Mine" ? h("div", {}, h("button", { type: "button", cls: "secondary chip", onclick: () => { closeMenu(); S.page.openBuilder(state.stream); } }, "Open the builder")) : ""));
     };
     const pick = guard(async (f) => {
-      if (!state.stream && !f.preload) { choose.focus(); choose.classList.add("ask"); return; }
+      if (!state.stream && (!f.preload || finance())) { choose.focus(); choose.classList.add("ask"); return; }
       const to = state.stream; closeMenu(true); await open(f.id, to);
     });
     const item = (f) => h("div", { cls: "fx-item" },
       h("button", { type: "button", cls: "star", "aria-label": `Favorite ${f.name}`, "aria-pressed": String(S.fav.includes(f.id)), onclick: () => { S.fav = S.fav.includes(f.id) ? S.fav.filter((x) => x !== f.id) : [...S.fav, f.id]; WB.remember(); const top = list.scrollTop; draw(); list.scrollTop = top; } }, "★"),
-      h("button", { type: "button", cls: "pick-fx", role: "option", "data-fx": f.id, "data-tip": `formula:${f.id}:${state.stream || ""}`, onclick: () => pick(f) }, h("span", {}, f.name, " ", beta(f)), h("small", {}, f.description)),
+      h("button", { type: "button", cls: "pick-fx", role: "option", "data-fx": f.id, "data-tip": `formula:${f.id}:${state.stream || ""}`, onclick: () => pick(f) }, h("span", {}, f.name, " ", beta(f)), h("small", {}, inBars(f.description), finance() && f.windows && f.windows.length ? ` Looks back ${f.windows.map((w) => WB.span(w)).join(", ")}.` : "")),
       f.library === "Mine" ? [h("button", { type: "button", cls: "icon", "aria-label": `Edit ${f.name}`, onclick: guard(async () => { closeMenu(); await S.page.editMine(f); }) }, "✎"), h("button", { type: "button", cls: "icon", "aria-label": `Delete ${f.name}`, onclick: guard(async () => { if (await S.page.deleteMine(f)) draw(); }) }, "×")] : "",
       h("button", { type: "button", cls: "icon info", "aria-label": `About ${f.name}`, "data-tip-open": `formula:${f.id}:${state.stream || ""}` }, "i"));
     const choose = h("select", { "aria-label": "Stream to put it on", onchange: (e) => { state.stream = e.target.value || null; choose.classList.remove("ask"); draw(); } }, h("option", { value: "" }, "Pick a stream"), S.ref.tags.map((x) => h("option", { value: x.names[0] }, x.title)));
@@ -344,13 +344,15 @@
   });
   hooks.enter.push(() => {
     S.applied = S.applied.filter((a) => a && a.fid && S.tagByName[a.stream]).map((a) => ({ params: {}, windows: {}, ...a }));
-    fill($("streams"), h("div", { cls: "streams-head" }, h("input", { type: "search", placeholder: "Search streams", "aria-label": "Search streams", oninput: (e) => { view.q = e.target.value; render(); } }),
+    fill($("streams"), h("div", { cls: "seg mode-switch", id: "mode-switch", role: "group", "aria-label": "Kind of stream" }), h("div", { cls: "streams-head" }, h("input", { type: "search", placeholder: "Search streams", "aria-label": "Search streams", oninput: (e) => { view.q = e.target.value; render(); } }),
       h("label", { cls: "inline" }, h("input", { type: "checkbox", id: "chk-only-on", onchange: (e) => { view.onlyOn = e.target.checked; render(); } }), " Only what's on")), h("div", { id: "streams-list", cls: "streams-list" }));
-    if (S.tagByName.BT_1 || S.ref.tags.some((t) => t.type === "TST")) guard(async () => { const got = await api("/sandbox/testbench").catch((e) => { if (e.status === 404) return null; throw e; }); const list = got && (got.tags || got.streams || got); for (const b of Array.isArray(list) ? list : []) bench[b.name || b.tag] = b; })();
+    S.page.showMode();
+    if (S.opsRef.tags.some((t) => t.type === "TST")) guard(async () => { const got = await api("/sandbox/testbench").catch((e) => { if (e.status === 404) return null; throw e; }); const list = got && (got.tags || got.streams || got); for (const b of Array.isArray(list) ? list : []) bench[b.name || b.tag] = b; })();
   });
   hooks.ran.push(refreshAll);
   hooks.draw.push(() => { S.page.renderKey && S.page.renderKey(); render(); });
   hooks.theme.push(() => { for (const d of done.values()) d.spans = null; signature = ""; render(); });
+  hooks.mode.push(() => { closeMenu(); view.open = null; signature = ""; S.applied = S.applied.filter((a) => a && a.fid && S.tagByName[a.stream]).map((a) => ({ params: {}, windows: {}, ...a })); });
   hooks.signedOut.push(() => closeMenu());
   $("btn-streams").addEventListener("click", () => { S.streamsOpen = !S.streamsOpen; render(true); WB.remember(); WB.sizePanels(); });
   $("btn-formulas").addEventListener("click", (e) => menu(e.currentTarget, null));
