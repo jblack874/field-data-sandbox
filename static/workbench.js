@@ -4,6 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const STEP = 900000;
   const KEY = "fds-workbench";
+  const MAX_AXES = 24, PER_LANE = 2; // a third unit opens a new lane under the chart
   const LIGHT = ["#0a6c63", "#4f46e5", "#b5179e", "#0369a1", "#9a3412", "#525c63", "#7c3aed", "#0e7490"];
   const DARK = ["#4fd1c2", "#a5b4fc", "#f0abfc", "#7dd3fc", "#fdba74", "#cbd5e1", "#c4b5fd", "#67e8f9"];
   const DASH = { solid: "Solid", dashed: "Dashed", dotted: "Dotted" };
@@ -51,7 +52,11 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     well: 1, calc: null, savedSource: "", params: {}, result: null, resultCode: null, raw: {}, rawWell: null,
     axes: [], series: {}, hiddenAuto: [], stateLine: "", showRibbon: {}, view: null, cut: null, playing: null,
     leftTab: "why", rightTab: "code", why: null, fleet: null, compare: null, fav: [], recent: [], theme: "auto", run: 0,
+    applied: [], calcOn: true, streamsOpen: true, panel: null, learn: false, signals: null, page: {},
   };
+  // The page parts (static/page-*.js) load first and fill these in. Nothing else is shared between files.
+  const hooks = { enter: [], ran: [], well: [], draw: [], theme: [], save: [], recall: [], signedOut: [] };
+  const fire = (name, ...a) => hooks[name].forEach((fn) => fn(...a));
   let chart = null, editor = null, marks = [], timer = null, saveTimer = null;
 
   // ------------------------------------------------------------------ small helpers
@@ -113,7 +118,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     if (!res.ok) {
       const d = body.detail;
       const err = new Error(typeof d === "string" ? d : d && d.message ? d.message + (d.hint ? ` ${d.hint}` : "") : `The server answered ${res.status}`);
-      err.detail = d; throw err;
+      err.detail = d; err.status = res.status; throw err;
     }
     return body;
   }
@@ -122,8 +127,8 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   // ------------------------------------------------------------------ sign-in and saved browser state
 
   function signedOut(text) {
-    S.token = null; sessionStorage.removeItem("fds-session"); stopReplay();
-    $("app").hidden = true; $("auth").hidden = false; $("btn-signout").hidden = true; $("well-label").hidden = true;
+    S.token = null; sessionStorage.removeItem("fds-session"); stopReplay(); fire("signedOut");
+    $("app").hidden = true; $("auth").hidden = false; $("learn-wrap").hidden = $("panel-buttons").hidden = true; $("btn-signout").hidden = true; $("well-label").hidden = true;
     banner(text, true);
   }
 
@@ -134,16 +139,25 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
         localStorage.setItem(KEY, JSON.stringify({
           source: editor.getValue(), name: $("calc-name").value, params: S.params, calc: S.calc && { id: S.calc.id, revision: S.calc.revision, name: S.calc.name },
           savedSource: S.savedSource, well: S.well, layout: layoutBody(), fav: S.fav, recent: S.recent, theme: S.theme, right: $("app").style.getPropertyValue("--right"),
+          calcOn: S.calcOn, streamsOpen: S.streamsOpen, panel: S.panel, learn: S.learn, view: S.view && S.view.name, ...Object.assign({}, ...hooks.save.map((fn) => fn())),
         }));
       } catch { /* browser storage is a convenience only */ }
     }, 250);
   }
   function recall() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
 
-  const layoutBody = () => ({ axes: S.axes, series: S.series, hiddenAuto: S.hiddenAuto, stateLine: S.stateLine, showRibbon: S.showRibbon });
+  const layoutBody = () => ({ axes: S.axes, series: S.series, hiddenAuto: S.hiddenAuto, stateLine: S.stateLine, showRibbon: S.showRibbon, applied: S.applied, calcOn: S.calcOn });
   function useLayout(body) {
     S.axes = Array.isArray(body.axes) ? body.axes : []; S.series = body.series || {}; S.hiddenAuto = body.hiddenAuto || [];
     S.stateLine = body.stateLine || ""; S.showRibbon = body.showRibbon || {};
+    if (Array.isArray(body.applied)) S.applied = body.applied;
+    if (typeof body.calcOn === "boolean") S.calcOn = body.calcOn;
+  }
+  /** Another calculation opens with its own lines, but the streams switched on by hand stay on. */
+  function freshLayout() {
+    const mine = Object.entries(S.series).filter(([k, s]) => k.startsWith("tag:") && s.auto === false);
+    useLayout({});
+    for (const [key, s] of mine) { addSeries(key, (S.tagByName[key.slice(4)] || {}).unit); Object.assign(S.series[key], { ...s, axis: S.series[key].axis }); }
   }
 
   // ------------------------------------------------------------------ running the code
@@ -158,16 +172,24 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     const result = await api("/sandbox/calculations/preview", { method: "POST", body });
     if (turn !== S.run) return;
     showProblems(result);
-    if (!result.ok) { $("chart-note").textContent = "Showing the last version that worked. Fix the problem under the editor to update it."; return; }
-    S.result = result; S.resultCode = body;
+    if (!result.ok) {
+      $("chart-note").textContent = "Showing the last version that worked. Fix the problem under the editor to update it.";
+      if (S.result && S.result.well === S.well) return;
+      // The streams must still draw when the code in the editor does not run.
+      const only = await api(`/sandbox/series?well=${S.well}&tags=${S.ref.tags[0].names[0]}`);
+      if (turn !== S.run) return;
+      S.result = { well: S.well, start: only.start, step: only.step, count: only.count, outputs: [], states: [], overlays: [], alarms: [], parameters: [], sources: {}, warnings: [] };
+    } else { S.result = result; $("chart-note").textContent = ""; }
+    S.resultCode = body;
     adoptSeries();
     await loadRaw();
     if (turn !== S.run) return;
     if (S.cut !== null) S.cut = Math.min(S.cut, result.count);
-    if (!S.view) setRange("7d", false);
-    renderParams(); draw(); renderLeft(); remember();
-    $("chart-note").textContent = "";
+    if (!S.view) setRange(RANGES[S.page.view] ? S.page.view : "7d", false);
+    renderParams(); draw(); renderLeft(); remember(); fire("ran");
   }
+  /** What the code in the editor publishes, or nothing when its switch is off. */
+  const calcView = () => (S.calcOn ? S.result : { ...S.result, outputs: [], states: [], overlays: [], alarms: [] });
 
   function showProblems(result) {
     marks.forEach((m) => m.clear()); marks = [];
@@ -208,16 +230,18 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
 
   // ------------------------------------------------------------------ axes and lines
 
+  const laneOf = (a) => a.lane || 1;
   function axisFor(unit) {
     const same = S.axes.find((a) => a.unit === (unit || ""));
     if (same) return same.id;
-    if (S.axes.length >= 8) return S.axes[S.axes.length - 1].id;
+    if (S.axes.length >= MAX_AXES) return S.axes[S.axes.length - 1].id;
     return addAxis(unit || "").id;
   }
   function addAxis(unit) {
     const id = Math.max(0, ...S.axes.map((a) => a.id)) + 1;
-    const left = S.axes.filter((a) => a.side === "left").length, right = S.axes.length - left;
-    const axis = { id, name: "", unit, side: left <= right ? "left" : "right", min: null, max: null, log: false, inverse: false, show: true, grid: !S.axes.length };
+    let lane = 1; while (S.axes.filter((a) => laneOf(a) === lane).length >= PER_LANE) lane += 1;
+    const here = S.axes.filter((a) => laneOf(a) === lane), left = here.filter((a) => a.side === "left").length, right = here.length - left;
+    const axis = { id, name: "", unit, lane, side: left <= right ? "left" : "right", min: null, max: null, log: false, inverse: false, show: true, grid: !here.length };
     S.axes.push(axis);
     return axis;
   }
@@ -225,18 +249,19 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     if (S.series[key]) { S.series[key].visible = true; return; }
     const used = Object.values(S.series).map((s) => s.slot);
     let slot = 0; while (used.includes(slot)) slot += 1;
-    S.series[key] = { axis: ownAxis && S.axes.length < 8 ? addAxis(unit || "").id : axisFor(unit), slot, color: null, width: 1.6, dash: "solid", opacity: 1, step: false, visible: true };
+    const words = key.startsWith("tag:") && (S.tagByName[key.slice(4)] || {}).kind !== "num"; // status and true/false tags draw as a strip, without an axis
+    S.series[key] = { axis: words ? null : ownAxis && S.axes.length < MAX_AXES ? addAxis(unit || "").id : axisFor(unit), slot, color: null, width: 1.6, dash: slot < LIGHT.length ? "solid" : "dashed", opacity: 1, step: false, visible: true };
   }
 
   /** New numeric results and the measurements behind them join the chart by themselves, once. */
   function adoptSeries() {
     const live = new Set(), judged = new Set(S.result.overlays.flatMap((o) => o.thresholds.map((t) => t.output)));
-    for (const o of S.result.outputs) {
+    for (const o of calcView().outputs) {
       if (o.kind !== "num") continue;
       const key = `out:${o.name}`; live.add(key);
       if (!S.series[key] && !S.hiddenAuto.includes(key)) addSeries(key, o.unit, judged.has(o.name));
     }
-    const direct = Object.values(S.result.sources).filter((s) => S.ref.wells[S.well - 1] && Object.values(S.ref.wells[S.well - 1].devices).includes(s.device));
+    const direct = !S.calcOn ? [] : Object.values(S.result.sources).filter((s) => S.ref.wells[S.well - 1] && Object.values(S.ref.wells[S.well - 1].devices).includes(s.device));
     for (const s of direct) {
       const tag = S.ref.tags.find((t) => t.field === s.field && t.title === s.title);
       if (!tag || tag.kind !== "num") continue;
@@ -250,6 +275,9 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   function dropEmptyAxes() {
     const used = new Set(Object.values(S.series).map((s) => s.axis));
     S.axes = S.axes.filter((a) => used.has(a.id) || a.pinned);
+    const lanes = [...new Set(S.axes.map(laneOf))].sort((x, y) => x - y);
+    for (const a of S.axes) a.lane = lanes.indexOf(laneOf(a)) + 1;
+    lanes.forEach((_, i) => { const here = S.axes.filter((a) => a.lane === i + 1); if (here.length && !here.some((a) => a.grid)) here[0].grid = true; });
   }
   const labelOf = (key) => (key.startsWith("tag:") ? (S.tagByName[key.slice(4)] || {}).title || key.slice(4) : key.slice(4));
   function dataOf(key) {
@@ -266,10 +294,11 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     const value = (t) => (t.value === "" || Number.isNaN(t.valueAsNumber) ? null : t.valueAsNumber);
     const check = (o, k, label) => h("input", { type: "checkbox", checked: o[k], "aria-label": label, onchange: change((t) => { o[k] = t.checked; }) });
     fill(panel,
-      h("table", {}, h("thead", {}, h("tr", {}, ["Axis", "Name", "Side", "From", "To", "Log", "Flip", "Grid", "Show", ""].map((x) => h("th", {}, x)))),
+      h("table", {}, h("thead", {}, h("tr", {}, ["Axis", "Name", "Lane", "Side", "From", "To", "Log", "Flip", "Grid", "Show", ""].map((x) => h("th", {}, x)))),
         h("tbody", {}, S.axes.map((a, i) => h("tr", {},
           h("td", {}, `${i + 1} ${a.unit ? `(${a.unit})` : ""}`),
           h("td", {}, h("input", { cls: "short", value: a.name, placeholder: a.unit, "aria-label": `Axis ${i + 1} name`, onchange: change((t) => { a.name = t.value.slice(0, 30); }) })),
+          h("td", {}, h("input", { type: "number", min: 1, max: 9, step: 1, value: laneOf(a), "aria-label": `Axis ${i + 1} lane`, onchange: change((t) => { a.lane = Math.max(1, Math.min(9, Math.round(value(t) || 1))); dropEmptyAxes(); }) })),
           h("td", {}, h("select", { "aria-label": `Axis ${i + 1} side`, onchange: change((t) => { a.side = t.value; }) }, ["left", "right"].map((x) => h("option", { value: x, selected: a.side === x }, x)))),
           h("td", {}, h("input", { type: "number", step: "any", placeholder: "auto", value: a.min, "aria-label": `Axis ${i + 1} from`, onchange: change((t) => { a.min = value(t); }) })),
           h("td", {}, h("input", { type: "number", step: "any", placeholder: "auto", value: a.max, "aria-label": `Axis ${i + 1} to`, onchange: change((t) => { a.max = value(t); }) })),
@@ -277,12 +306,12 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
           h("td", {}, check(a, "grid", `Axis ${i + 1} grid lines`)), h("td", {}, check(a, "show", `Axis ${i + 1} shown`)),
           h("td", {}, h("button", { type: "button", cls: "secondary chip", onclick: () => { a.min = a.max = null; a.log = a.inverse = false; draw(); renderAxes(); remember(); } }, "Auto")))))),
       h("table", { style: { "margin-top": "8px" } }, h("thead", {}, h("tr", {}, ["Line", "Axis", "Color", "Width", "Style", "Fade", "Steps", "Show", ""].map((x) => h("th", {}, x)))),
-        h("tbody", {}, Object.entries(S.series).map(([key, s]) => h("tr", {},
+        h("tbody", {}, Object.entries(S.series).filter(([, s]) => s.axis !== null).map(([key, s]) => h("tr", {},
           h("td", {}, h("span", { cls: "dot", style: { background: colorOf(s) } }), labelOf(key)),
           h("td", {}, h("select", { "aria-label": `${labelOf(key)} axis`, onchange: (e) => {
             if (e.target.value === "new") { const a = addAxis((dataOf(key) || {}).unit || ""); s.axis = a.id; } else s.axis = Number(e.target.value);
             dropEmptyAxes(); draw(); renderAxes(); remember();
-          } }, S.axes.map((a, i) => h("option", { value: a.id, selected: a.id === s.axis }, `${i + 1} ${a.name || a.unit}`)), S.axes.length < 8 ? h("option", { value: "new" }, "Its own axis") : "")),
+          } }, S.axes.map((a, i) => h("option", { value: a.id, selected: a.id === s.axis }, `${i + 1} ${a.name || a.unit}`)), S.axes.length < MAX_AXES ? h("option", { value: "new" }, "Its own axis") : "")),
           h("td", {}, h("input", { type: "color", value: colorOf(s), "aria-label": `${labelOf(key)} color`, onchange: change((t) => { s.color = t.value; }) })),
           h("td", {}, h("input", { type: "number", min: 0.5, max: 6, step: 0.5, value: s.width, "aria-label": `${labelOf(key)} width`, onchange: change((t) => { s.width = value(t) || 1.6; }) })),
           h("td", {}, h("select", { "aria-label": `${labelOf(key)} style`, onchange: change((t) => { s.dash = t.value; }) }, Object.entries(DASH).map(([k, v]) => h("option", { value: k, selected: s.dash === k }, v)))),
@@ -303,9 +332,9 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   // ------------------------------------------------------------------ states on the chart
 
   function ribbonChoices() {
-    const over = Object.fromEntries(S.result.overlays.map((o) => [o.state, o]));
-    const out = S.result.states.map((s) => ({ key: s.key, title: s.title === s.key ? s.key : `${s.key}`, state: s, on: S.showRibbon[s.key] ?? (!over[s.key] || over[s.key].style !== "background") }));
-    for (const o of S.result.outputs) if (o.kind === "bool" || o.kind === "cat") out.push({ key: o.name, title: o.name, state: asState(o), on: S.showRibbon[o.name] ?? true });
+    const R = calcView(), over = Object.fromEntries(R.overlays.map((o) => [o.state, o]));
+    const out = R.states.map((s) => ({ key: s.key, title: s.title === s.key ? s.key : `${s.key}`, state: s, on: S.showRibbon[s.key] ?? (!over[s.key] || over[s.key].style !== "background") }));
+    for (const o of R.outputs) if (o.kind === "bool" || o.kind === "cat") out.push({ key: o.name, title: o.name, state: asState(o), on: S.showRibbon[o.name] ?? true });
     return out;
   }
   function asState(o) {
@@ -323,7 +352,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   const spanAt = (state, t) => { const l = state.intervals; let a = 0, b = l.length - 1; while (a <= b) { const m = (a + b) >> 1; if (t < l[m].start) b = m - 1; else if (t >= l[m].end) a = m + 1; else return m; } return -1; };
 
   function renderBadges() {
-    fill($("badges"), S.result.states.map((s) => {
+    fill($("badges"), calcView().states.map((s) => {
       const list = spansOf(s); if (!list.length) return "";
       const last = list[list.length - 1], open = S.result.alarms.filter((a) => a.start < cutTime() && (a.end === null || a.end > cutTime())).length;
       return h("div", { cls: "badge", style: { "--c": s.colors[last.state] } }, h("div", {}, h("strong", {}, last.state), `${s.key} for ${hours((last.end - last.start) / 3600000)}`,
@@ -342,90 +371,207 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
 
   /** Every reading in view, never thinned, so the line and the hover box always show real readings. */
   const inView = () => [Math.max(0, Math.floor((S.view.start - S.result.start) / STEP)), Math.min(S.cut ?? S.result.count, Math.ceil((S.view.end - S.result.start) / STEP) + 1)];
-  function pointsOf(key) { const [a, b] = inView(), v = dataOf(key).values, out = []; for (let i = a; i < b; i++) out.push([S.result.start + i * STEP, v[i]]); return out; }
+  function pointsIn(v) { const [a, b] = inView(), out = []; for (let i = a; i < b; i++) out.push([S.result.start + i * STEP, v[i]]); return out; }
+  const pointsOf = (key) => pointsIn(dataOf(key).values);
+  /** A reading with a gap on both sides has no line to sit on, so it gets a dot. */
+  function lonePoints(v) { const [a, b] = inView(), out = []; for (let i = a; i < b; i++) if (v[i] !== null && (i === 0 || v[i - 1] === null) && (i + 1 >= b || v[i + 1] === null)) out.push([S.result.start + i * STEP, v[i]]); return out; }
   const drawn = () => Object.keys(S.series).filter((k) => S.series[k].visible && dataOf(k));
+
+  let rows = [], liveLines = [];
+  const NEUTRAL = () => (isDark() ? "#334047" : "#d5dddb");
+
+  /** Runs of equal values as colored spans, for anything that is words or true/false. */
+  function asSpans(values, key, on) {
+    const names = [...new Set(values.map((v) => (v === null ? "missing" : String(v))))], count = {}, colors = {}, spans = [];
+    for (const v of values) count[v] = (count[v] || 0) + 1;
+    const usual = names.filter((n) => n !== "missing").sort((a, b) => count[b] - count[a])[0];
+    names.forEach((n, i) => { colors[n] = n === "missing" ? "#94A3B8" : n === "true" ? on : n === "false" || n === usual ? NEUTRAL() : palette(i + 3); });
+    let from = 0;
+    for (let i = 1; i <= values.length; i++) if (i === values.length || values[i] !== values[from]) {
+      spans.push({ start: S.result.start + from * STEP, end: S.result.start + i * STEP, state: values[from] === null ? "missing" : String(values[from]), why: "" }); from = i;
+    }
+    return { key, title: key, names, colors, intervals: spans };
+  }
+
+  /** The chart is a stack of rows that share one time axis: lanes of streams, formula lanes under their stream, then strips. */
+  function buildRows(axes, keys) {
+    const list = [], done = new Set(), under = (stream) => { if (done.has(stream)) return []; done.add(stream); return S.page.rowsFor ? S.page.rowsFor(stream) : []; };
+    for (const lane of [...new Set(axes.map(laneOf))].sort((a, b) => a - b)) {
+      const mine = axes.filter((a) => laneOf(a) === lane), here = keys.filter((k) => mine.some((a) => a.id === S.series[k].axis));
+      list.push({ type: "main", axes: mine, keys: here, streams: here.filter((k) => k.startsWith("tag:")).map((k) => k.slice(4)) });
+      for (const k of here) if (k.startsWith("tag:")) list.push(...under(k.slice(4)));
+    }
+    for (const [key, s] of Object.entries(S.series)) {
+      const name = key.slice(4), raw = S.raw[name];
+      if (!key.startsWith("tag:") || s.axis !== null || !s.visible || !raw || raw.kind === "num") continue;
+      list.push({ type: "strip", id: key, title: labelOf(key), state: asSpans(raw.values, name, colorOf(s)), streams: [name] }, ...under(name));
+    }
+    if (S.page.otherRows) list.push(...S.page.otherRows(done));
+    for (const r of ribbonChoices().filter((x) => x.on)) list.push({ type: "strip", id: `ribbon-${r.key}`, title: r.title, state: r.state, streams: [], calc: true });
+    return list;
+  }
+
+  const SIGNAL_LABEL = { NO_SIGNAL: "No signal", EXPECTED_DOWN: "Expected down", FROZEN: "Frozen, check the sensor", BRIEF_GAP: "" };
+  function signalStyle(word) {
+    if (word === "BRIEF_GAP") return { color: hatching() };
+    if (word === "NO_SIGNAL") return { color: isDark() ? "rgba(148,163,184,.26)" : "rgba(100,116,139,.24)" };
+    if (word === "FROZEN") return { color: "rgba(139,92,246,.24)", borderColor: "#8B5CF6", borderWidth: 1 };
+    return { color: isDark() ? "rgba(96,165,250,.10)" : "rgba(59,130,246,.08)" };
+  }
+  /** Gaps, frozen sensors and expected downtime behind a lane. One band per device, not one per tag. */
+  function signalBands(streams, from, to, labels) {
+    if (!S.signals) return [];
+    const seen = new Map();
+    for (const name of streams) {
+      const sig = S.signals[name], tag = S.tagByName[name]; if (!sig || !tag) continue;
+      for (const x of sig.intervals) {
+        if (x.state === "LIVE" || x.state === "UNKNOWN" || x.start >= cutTime() || x.end <= from || x.start >= to) continue;
+        const gap = x.state === "BRIEF_GAP" || x.state === "NO_SIGNAL", key = x.state === "FROZEN" ? `${name}${x.start}` : `${tag.type}${x.state}${x.start}${x.end}`;
+        if (!seen.has(key)) seen.set(key, { word: x.state, name, start: gap ? x.start - STEP : x.start, end: Math.min(x.end, cutTime()) });
+      }
+    }
+    return [...seen.values()].map((b) => {
+      const wide = (b.end - b.start) / (to - from) * Math.max(200, $("chart").clientWidth - 120), text = `${b.word === "FROZEN" ? `${S.tagByName[b.name].title}: frozen, check the sensor` : SIGNAL_LABEL[b.word]}`;
+      const short = b.word === "FROZEN" ? "Check the sensor" : text, name = !labels ? "" : wide > text.length * 6.2 ? text : wide > short.length * 6.2 || b.word === "FROZEN" ? short : "";
+      return [{ xAxis: b.start, name, itemStyle: signalStyle(b.word) }, { xAxis: b.end }];
+    });
+  }
+  /** A brief gap keeps the color of the state before it, hatched, so the strip does not flicker to gray. */
+  function heldSpans(state, streams, calc) {
+    const list = spansOf(state), feeds = calc ? Object.values(S.result.sources).map((x) => (S.ref.tags.find((t) => t.field === x.field && t.title === x.title) || { names: [] }).names[0]) : streams;
+    if (!S.signals) return list;
+    return list.flatMap((x, i) => {
+      if (!i || (x.state !== "UNKNOWN" && x.state !== "missing")) return [x];
+      let until = 0; for (const n of feeds) { const sig = S.signals[n], at = sig ? spanAt(sig, x.start) : -1; if (at >= 0 && sig.intervals[at].state === "BRIEF_GAP") until = Math.max(until, sig.intervals[at].end); }
+      if (!until) return [x];
+      const held = { ...x, held: list[i - 1].state, end: Math.min(x.end, until) }; // once the gap is no longer brief, the strip goes gray
+      return held.end < x.end ? [held, { ...x, start: held.end }] : [held];
+    });
+  }
 
   function draw() {
     if (!S.result || !chart) return;
-    const R = S.result, n = S.cut ?? R.count, t0 = R.start, keys = drawn();
-    const muted = css("--muted"), line = css("--line"), text = css("--text"), panel = css("--panel");
+    const R = calcView(), t0 = R.start, keys = drawn();
+    const muted = css("--muted"), line = css("--line"), text = css("--text"), panel = css("--panel"), accent = css("--accent");
     const axes = S.axes.length ? S.axes : [{ id: 0, name: "", unit: "", side: "left", show: true, grid: true }];
-    const offsets = { left: 0, right: 0 };
-    const ribbons = ribbonChoices().filter((r) => r.on), low = 70 + ribbons.length * 24;
-    const clipped = [], [first, last] = inView();
-    const yAxis = axes.map((a) => {
-      const mine = keys.filter((k) => S.series[k].axis === a.id), color = mine.length === 1 ? colorOf(S.series[mine[0]]) : muted, side = a.show ? offsets[a.side] : 0;
-      if (a.show) offsets[a.side] += 58;
-      const ok = !a.log || mine.every((k) => dataOf(k).values.every((v) => v === null || v > 0));
-      const low = a.min, high = a.max !== null && a.min !== null && a.max <= a.min ? null : a.max;
-      return { type: a.log && ok ? "log" : "value", name: a.name || a.unit || "", position: a.side, offset: side, scale: true, nameLocation: a.inverse ? "start" : "end", min: low ?? undefined, max: high ?? undefined, inverse: Boolean(a.inverse), show: Boolean(a.show),
-        nameTextStyle: { color, fontSize: 11 }, axisLine: { show: true, lineStyle: { color } }, axisLabel: { color, fontSize: 11, hideOverlap: true, formatter: (v) => (Math.abs(v) >= 10000 ? `${+(v / 1000).toFixed(1)}k` : String(+v.toFixed(3))) },
-        splitLine: { show: Boolean(a.grid), lineStyle: { color: line } }, axisPointer: { show: false } };
+    const clipped = [], [first, last] = inView(), from = S.view.start, to = S.view.end;
+    rows = buildRows(axes, keys);
+
+    // Heights. Stream lanes share whatever room is left after the formula lanes and strips.
+    const TOP = 30, FOOT = 56, mains = rows.filter((r) => r.type === "main"), fixed = { num: 92, strip: 34 };
+    const taken = rows.reduce((sum, r) => sum + (fixed[r.type] || 24), TOP + FOOT), floor = mains.reduce((sum, _, i) => sum + (i ? 120 : 190), 0);
+    $("chart").style.minHeight = `${Math.max(360, taken + floor)}px`;
+    if (chart.getHeight() !== $("chart").clientHeight || chart.getWidth() !== $("chart").clientWidth) chart.resize();
+    const spare = Math.max(floor, chart.getHeight() - taken), share = spare / (mains.length + 0.5);
+    let y = TOP;
+    for (const r of rows) {
+      if (r.type === "main") { r.top = y + 18; r.height = r === mains[0] ? spare - share * (mains.length - 1) : share; y = r.top + r.height + 6; }
+      else if (r.type === "num") { r.top = y + 18; r.height = 68; y += fixed.num; }
+      else { r.top = y + 15; r.height = 13; y += fixed.strip; }
+    }
+
+    const offsets = {}, yAxis = [], xAxis = [], grid = [], series = [], graphic = [], yIndex = {};
+    liveLines = [];
+    for (const r of mains) { const o = { left: 0, right: 0 }; for (const a of r.axes) { offsets[a.id] = a.show ? o[a.side] : 0; if (a.show) o[a.side] += 58; } r.left = o.left; r.right = o.right; }
+    const left = Math.max(44, ...mains.map((r) => r.left)) + 14, right = Math.max(12, ...mains.map((r) => r.right)) + 14;
+    rows.forEach((r, i) => {
+      grid.push({ left, right, top: r.top, height: r.height });
+      xAxis.push({ type: "time", gridIndex: i, min: t0, max: t0 + R.count * STEP, axisLine: { show: i === rows.length - 1, lineStyle: { color: muted } }, axisTick: { show: i === rows.length - 1 },
+        axisLabel: { color: muted, fontSize: 11, hideOverlap: true, show: i === rows.length - 1 }, splitLine: { show: r.type !== "strip", lineStyle: { color: line, opacity: 0.45 } } });
+      if (r.type !== "main") {
+        yIndex[i] = yAxis.length;
+        yAxis.push(r.type === "strip" ? { type: "value", gridIndex: i, min: 0, max: 1, show: false } : { type: "value", gridIndex: i, scale: true, splitNumber: 2, axisLine: { show: true, lineStyle: { color: r.color || muted } }, axisLabel: { color: muted, fontSize: 10, hideOverlap: true, formatter: (v) => (Math.abs(v) >= 10000 ? `${+(v / 1000).toFixed(1)}k` : String(+v.toPrecision(4))) }, splitLine: { show: true, lineStyle: { color: line, opacity: 0.6 } }, axisPointer: { show: false } });
+        graphic.push({ id: `title-${i}`, type: "text", left, top: r.top - 15, z: 10, silent: true, style: { text: `${r.formula ? "{f|ƒ} " : ""}${r.title}${r.unit ? `  (${r.unit})` : ""}${r.library === "Beta" ? "  {b|Beta}" : ""}${r.draft ? "  {d|Building}" : ""}`, fill: text, font: "11px system-ui",
+          rich: { f: { fill: r.color || accent, font: "italic 700 12px Georgia, serif" }, b: { fill: panel, backgroundColor: isDark() ? "#f0abfc" : "#a21caf", padding: [1, 5], borderRadius: 3, font: "700 9px system-ui" }, d: { fill: panel, backgroundColor: accent, padding: [1, 5], borderRadius: 3, font: "700 9px system-ui" } } } });
+        if (r.message) graphic.push({ id: `blank-${i}`, type: "text", left: left + 10, top: r.top + (r.type === "strip" ? 0 : r.height / 2 - 7), z: 10, silent: true, style: { text: r.message, fill: muted, font: "12px system-ui" } });
+        return;
+      }
+      for (const a of r.axes) {
+        const mine = keys.filter((k) => S.series[k].axis === a.id), color = mine.length === 1 ? colorOf(S.series[mine[0]]) : muted;
+        const ok = !a.log || mine.every((k) => dataOf(k).values.every((v) => v === null || v > 0)), high = a.max !== null && a.min !== null && a.max <= a.min ? null : a.max;
+        yIndex[`a${a.id}`] = yAxis.length;
+        yAxis.push({ type: a.log && ok ? "log" : "value", gridIndex: i, name: a.name || a.unit || "", position: a.side, offset: offsets[a.id], scale: true, nameLocation: a.inverse ? "start" : "end", nameGap: 6, min: a.min ?? undefined, max: high ?? undefined, inverse: Boolean(a.inverse), show: Boolean(a.show), splitNumber: r.height < 170 ? 3 : 5,
+          nameTextStyle: { color, fontSize: 11 }, axisLine: { show: true, lineStyle: { color } }, axisLabel: { color, fontSize: 11, hideOverlap: true, formatter: (v) => (Math.abs(v) >= 10000 ? `${+(v / 1000).toFixed(1)}k` : String(+v.toFixed(3))) },
+          splitLine: { show: Boolean(a.grid), lineStyle: { color: line } }, axisPointer: { show: false } });
+      }
     });
-    const main = { left: Math.max(offsets.left, 12) + 14, right: Math.max(offsets.right, 12) + 14, top: 58, bottom: low };
-    const from = S.view.start, to = S.view.end;
-    const xAxis = [{ type: "time", gridIndex: 0, min: t0, max: t0 + R.count * STEP, axisLine: { lineStyle: { color: muted } }, axisLabel: { color: muted, fontSize: 11, hideOverlap: true, show: true }, splitLine: { show: false } }];
-    const grid = [main];
-    ribbons.forEach((r, i) => {
-      grid.push({ left: main.left, right: main.right, bottom: low - 28 - (i + 1) * 24 + 4, height: 18 });
-      xAxis.push({ type: "time", gridIndex: i + 1, min: t0, max: t0 + R.count * STEP, show: false });
-      yAxis.push({ type: "value", gridIndex: i + 1, min: 0, max: 1, show: false });
-    });
-    const series = [];
 
     // Colored background and change markers from the first overlay that asks for them.
     const over = R.overlays.find((o) => o.style.startsWith("background")), back = over && R.states.find((s) => s.key === over.state);
     if (back) {
-      const list = spansOf(back), seen = list.filter((i) => i.end > from && i.start < to);
+      const list = heldSpans(back, [], true), seen = list.filter((i) => i.end > from && i.start < to);
       const moves = over.transitions && seen.length < 30 ? seen.filter((i) => i.start > from && i.start > t0) : [];
-      series.push({ id: "background", type: "line", data: [], silent: true, xAxisIndex: 0, yAxisIndex: 0, z: 0,
-        markArea: { silent: true, animation: false, data: list.map((i) => [{ xAxis: i.start, itemStyle: { color: i.state === "UNKNOWN" ? hatching() : tint(back.colors[i.state], isDark() ? 0.17 : 0.2) } }, { xAxis: i.end }]) },
+      // The color goes behind the lane that holds the result it judges, or the first lane.
+      const judged = over.thresholds.map((t) => `out:${t.output}`), lane = S.page.stateRow = Math.max(0, rows.findIndex((r) => r.type === "main" && r.keys.some((k) => judged.includes(k))));
+      series.push({ id: "background", type: "line", data: [], silent: true, xAxisIndex: lane, yAxisIndex: yIndex[`a${rows[lane].axes[0].id}`], z: 0,
+        markArea: { silent: true, animation: false, data: list.map((i) => [{ xAxis: i.start, itemStyle: { color: i.held || i.state === "UNKNOWN" ? hatching() : tint(back.colors[i.state], isDark() ? 0.17 : 0.2) } }, { xAxis: i.end }]) },
         markLine: { silent: true, animation: false, symbol: "none", lineStyle: { color: muted, type: "solid", width: 1, opacity: 0.7 },
           label: { show: true, color: text, fontSize: 10, position: "end", rotate: 0, distance: 2, formatter: (p) => p.name },
           data: moves.map((i) => ({ xAxis: i.start, name: (i.end - i.start) / (to - from) > 0.09 ? i.state : "" })) } });
     }
+    rows.forEach((r, i) => {
+      if (r.type === "strip") return;
+      const bands = signalBands(r.streams, from, to, r.type === "main");
+      if (bands.length) series.push({ id: `signal-${i}`, type: "line", data: [], silent: true, xAxisIndex: i, yAxisIndex: r.type === "main" ? yIndex[`a${r.axes[0].id}`] : yIndex[i], z: 1,
+        markArea: { silent: true, animation: false, label: { color: text, fontSize: 10, position: "insideBottom", distance: 4 }, data: bands } });
+    });
 
+    const addLine = (id, name, values, x, yi, color, style, extra = {}) => {
+      series.push({ id, name, type: "line", data: pointsIn(values), xAxisIndex: x, yAxisIndex: yi, showSymbol: false, connectNulls: false, animation: false, z: 3, color, lineStyle: style, emphasis: { disabled: true }, ...extra });
+      liveLines.push({ id, values });
+      const lone = lonePoints(values);
+      if (lone.length) series.push({ id: `${id}-lone`, type: "scatter", data: lone, xAxisIndex: x, yAxisIndex: yi, symbolSize: 4, itemStyle: { color }, silent: true, animation: false, z: 4 });
+    };
     const lines = R.overlays.flatMap((o) => o.thresholds.map((t) => ({ ...t, color: (R.states.find((s) => s.key === o.state) || { colors: {} }).colors[t.state] })));
-    for (const key of keys) {
-      const s = S.series[key], d = dataOf(key), a = axes.findIndex((x) => x.id === s.axis), axis = axes[a], color = colorOf(s), limits = key.startsWith("out:") ? lines.filter((t) => t.output === key.slice(4)) : [];
-      const points = pointsOf(key);
-      series.push({ id: key, name: labelOf(key), type: "line", data: points, xAxisIndex: 0, yAxisIndex: a, showSymbol: false, connectNulls: false, step: s.step ? "end" : false, animation: false, z: 3,
-        color, lineStyle: { color: S.stateLine === key ? undefined : color, width: s.width, type: s.dash, opacity: s.opacity }, emphasis: { disabled: true },
-        markLine: limits.length ? { silent: true, animation: false, symbol: "none", data: limits.sort((x, y) => x.value - y.value).map((t, k) => ({ yAxis: t.value, name: `${t.state} ${t.role}`, lineStyle: { color: t.color, type: t.role === "clear" ? "dotted" : "dashed", width: 1.3 },
-          label: { color: text, fontSize: 10, position: "insideStartTop", distance: [6 + (k % 4) * 124, 1], formatter: `${t.state} ${t.role} ${+t.value.toFixed(3)}${t.unit ? ` ${t.unit}` : ""}` } })) } : undefined });
-      // Readings outside a fixed axis range are marked at the edge instead of silently disappearing.
-      if (axis && (axis.min !== null || axis.max !== null) && !axis.log) {
-        const marksAt = [[], []]; let count = 0;
-        for (let i = first; i < last; i++) {
-          const v = d.values[i]; if (v === null) continue;
-          const side = axis.max !== null && v > axis.max ? 1 : axis.min !== null && v < axis.min ? 0 : -1;
-          if (side < 0) continue; count += 1; marksAt[side].push([t0 + i * STEP, side ? axis.max : axis.min]);
+    rows.forEach((r, x) => {
+      if (r.type === "num" && r.values) addLine(`row-${r.id}`, r.title, r.values, x, yIndex[x], r.color, { color: r.color, width: 1.5 });
+      if (r.type !== "main") return;
+      for (const key of r.keys) {
+        const s = S.series[key], d = dataOf(key), axis = r.axes.find((a) => a.id === s.axis), yi = yIndex[`a${s.axis}`], color = colorOf(s), limits = key.startsWith("out:") ? lines.filter((t) => t.output === key.slice(4)) : [];
+        addLine(key, labelOf(key), d.values, x, yi, color, { color: S.stateLine === key ? undefined : color, width: s.width, type: s.dash, opacity: s.opacity }, { step: s.step ? "end" : false,
+          markLine: limits.length ? { silent: true, animation: false, symbol: "none", data: limits.sort((p, q) => p.value - q.value).map((t, k) => ({ yAxis: t.value, name: `${t.state} ${t.role}`, lineStyle: { color: t.color, type: t.role === "clear" ? "dotted" : "dashed", width: 1.3 },
+            label: { color: text, fontSize: 10, position: "insideStartTop", distance: [6 + (k % 4) * 124, 1], formatter: `${t.state} ${t.role} ${+t.value.toFixed(3)}${t.unit ? ` ${t.unit}` : ""}` } })) } : undefined });
+        // Readings outside a fixed axis range are marked at the edge instead of silently disappearing.
+        if ((axis.min !== null || axis.max !== null) && !axis.log) {
+          const marksAt = [[], []]; let count = 0;
+          for (let i = first; i < last; i++) {
+            const v = d.values[i]; if (v === null) continue;
+            const side = axis.max !== null && v > axis.max ? 1 : axis.min !== null && v < axis.min ? 0 : -1;
+            if (side < 0) continue; count += 1; marksAt[side].push([t0 + i * STEP, side ? axis.max : axis.min]);
+          }
+          if (count) clipped.push(`${labelOf(key)}: ${count} reading${count > 1 ? "s" : ""} in view outside its axis range`);
+          marksAt.forEach((data, side) => data.length && series.push({ id: `${key}-clip${side}`, type: "scatter", data, xAxisIndex: x, yAxisIndex: yi, symbol: "triangle", symbolRotate: (side === 1) !== Boolean(axis.inverse) ? 0 : 180, symbolSize: 7, itemStyle: { color }, silent: true, large: false, animation: false, z: 4 }));
         }
-        if (count) clipped.push(`${labelOf(key)}: ${count} reading${count > 1 ? "s" : ""} in view outside its axis range`);
-        marksAt.forEach((data, side) => data.length && series.push({ id: `${key}-clip${side}`, type: "scatter", data, xAxisIndex: 0, yAxisIndex: a, symbol: "triangle", symbolRotate: (side === 1) !== Boolean(axis.inverse) ? 0 : 180, symbolSize: 7, itemStyle: { color }, silent: true, large: false, animation: false, z: 4 }));
       }
-    }
-    ribbons.forEach((r, i) => series.push({ id: `ribbon-${r.key}`, type: "custom", xAxisIndex: i + 1, yAxisIndex: axes.length + i, silent: true, animation: false, clip: true,
-      data: spansOf(r.state).map((x) => [x.start, x.end, r.state.names.indexOf(x.state)]), encode: { x: [0, 1] },
-      renderItem: (params, p) => {
-        const box = params.coordSys, a = Math.max(p.coord([p.value(0), 0])[0], box.x), b = Math.min(p.coord([p.value(1), 0])[0], box.x + box.width), name = r.state.names[p.value(2)];
-        if (b < a) return null;
-        const rect = { type: "rect", shape: { x: a, y: box.y, width: Math.max(b - a, 1.5), height: box.height }, style: { fill: r.state.colors[name], opacity: name === "UNKNOWN" ? 0.45 : 0.85 } };
-        return b - a < name.length * 7 + 10 ? rect : { type: "group", children: [rect, { type: "text", style: { x: (a + b) / 2, y: box.y + box.height / 2, text: name, fill: inkOn(r.state.colors[name]), font: "600 10px system-ui", textAlign: "center", textVerticalAlign: "middle" } }] };
-      } }));
+    });
+    rows.forEach((r, x) => {
+      if (r.type !== "strip" || !r.state) return;
+      const spans = heldSpans(r.state, r.streams, r.calc);
+      series.push({ id: `strip-${r.id}`, type: "custom", xAxisIndex: x, yAxisIndex: yIndex[x], silent: true, animation: false, clip: true,
+        data: spans.map((v) => [v.start, v.end, r.state.names.indexOf(v.held || v.state), v.held ? 1 : 0]), encode: { x: [0, 1] },
+        renderItem: (params, p) => {
+          const box = params.coordSys, a = Math.max(p.coord([p.value(0), 0])[0], box.x), b = Math.min(p.coord([p.value(1), 0])[0], box.x + box.width), name = r.state.names[p.value(2)];
+          if (b < a) return null;
+          const shape = { x: a, y: box.y, width: Math.max(b - a, 1.5), height: box.height }, rect = { type: "rect", shape, style: { fill: r.state.colors[name], opacity: name === "UNKNOWN" || name === "missing" || p.value(3) ? 0.45 : 0.85 } };
+          if (p.value(3)) return { type: "group", children: [rect, { type: "rect", shape, style: { fill: hatching() } }] };
+          return b - a < name.length * 7 + 10 ? rect : { type: "group", children: [rect, { type: "text", style: { x: (a + b) / 2, y: box.y + box.height / 2, text: name, fill: inkOn(r.state.colors[name]), font: "600 10px system-ui", textAlign: "center", textVerticalAlign: "middle" } }] };
+        } });
+    });
     const zoomed = xAxis.map((_, i) => i);
     const lineAt = series.findIndex((s) => s.id === S.stateLine), by = R.states[0];
+    // A chart taller than its panel would trap the wheel, so there the wheel scrolls and Ctrl with the wheel zooms.
+    const tall = chart.tall = chart.getHeight() > document.querySelector(".left").clientHeight - 40;
+    $("wheel-note").textContent = tall ? "Wheel scrolls. Hold Ctrl to zoom in time." : "";
     chart.setOption({
-      animation: false, useUTC: true, backgroundColor: "transparent", textStyle: { color: text }, grid, xAxis, yAxis, series,
-      graphic: ribbons.map((r, i) => ({ id: `name-${i}`, type: "text", left: main.left, bottom: low - 28 - (i + 1) * 24 + 7, z: 10, style: { text: ribbons.length > 1 ? ` ${r.title}` : "", fill: text, font: "10px system-ui", backgroundColor: panel, opacity: 0.85 }, silent: true })),
+      animation: false, useUTC: true, backgroundColor: "transparent", textStyle: { color: text }, grid, xAxis, yAxis, series, graphic, axisPointer: { link: [{ xAxisIndex: "all" }] },
       legend: { type: "scroll", icon: "roundRect", itemWidth: 12, itemHeight: 10, top: 4, left: 10, right: 10, textStyle: { color: text, fontSize: 11 }, pageTextStyle: { color: muted }, inactiveColor: muted, selectedMode: false, data: keys.map((k) => ({ name: labelOf(k), itemStyle: { color: colorOf(S.series[k]) } })) },
       dataZoom: [{ type: "inside", xAxisIndex: zoomed, startValue: from, endValue: to, filterMode: "none", minValueSpan: STEP * 4 },
-        { type: "slider", xAxisIndex: zoomed, startValue: from, endValue: to, filterMode: "none", bottom: 12, height: 18, borderColor: line, textStyle: { color: muted, fontSize: 10 }, showDataShadow: false, labelFormatter: (v) => when(v).slice(5) }],
+        { type: "slider", xAxisIndex: zoomed, startValue: from, endValue: to, filterMode: "none", bottom: 8, height: 18, borderColor: line, textStyle: { color: muted, fontSize: 10 }, showDataShadow: false, labelFormatter: (v) => when(v).slice(5) }],
       visualMap: lineAt >= 0 && by ? [{ show: false, type: "piecewise", seriesIndex: lineAt, dimension: 0, outOfRange: { color: "#94A3B8" }, pieces: spansOf(by).map((i) => ({ gte: i.start, lt: i.end, color: by.colors[i.state] })) }] : [],
       tooltip: { trigger: "axis", confine: true, axisPointer: { type: "line", lineStyle: { color: muted } }, backgroundColor: panel, borderColor: line, padding: 10, formatter: tooltip },
     }, { replaceMerge: ["series", "xAxis", "yAxis", "grid", "graphic", "visualMap"] });
     if (clipped.length) $("chart-note").textContent = `▲▼ ${clipped.join(". ")}.`; else if ($("chart-note").textContent.startsWith("▲")) $("chart-note").textContent = "";
-    renderBadges(); renderReplay();
+    renderBadges(); renderReplay(); fire("draw");
   }
   function inkOn(hex) { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return r * 0.299 + g * 0.587 + b * 0.114 > 140 ? "#10181b" : "#ffffff"; }
 
@@ -436,7 +582,8 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     const row = (name, value, color) => h("div", { cls: "row" }, h("span", {}, color ? h("span", { cls: "dot", style: { background: color } }) : "", name), h("b", {}, value));
     return h("div", { cls: "tip" }, h("strong", {}, when(t)),
       Object.keys(S.series).filter((k) => S.series[k].visible && dataOf(k)).map((k) => { const d = dataOf(k); return row(labelOf(k), num(d.values[i], d.unit), colorOf(S.series[k])); }),
-      S.result.states.map((s) => {
+      (S.page.hoverRows ? S.page.hoverRows(i, t) : []).map((r) => row(r.name, r.value, r.color)),
+      calcView().states.map((s) => {
         const at = spanAt(s, t); if (at < 0) return ""; const x = s.intervals[at], before = s.intervals[at - 1];
         const alarm = S.result.alarms.filter((a) => a.start <= t && (a.end === null || a.end > t)).map((a) => a.name);
         return h("div", { style: { "margin-top": "6px", "border-top": "1px solid var(--line)", "padding-top": "6px" } }, row(s.key, x.state, s.colors[x.state]),
@@ -463,7 +610,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     const on = S.cut !== null, slider = $("replay-at"), mode = $("mode");
     slider.max = S.result.count; slider.value = S.cut ?? S.result.count; slider.disabled = !on;
     for (const id of ["btn-back", "btn-next", "btn-stop"]) $(id).disabled = !on;
-    mode.textContent = !on ? "HISTORICAL" : S.playing ? "SIMULATED LIVE" : "PAUSED";
+    mode.textContent = !on ? "HISTORICAL" : S.playing ? "SIMULATED LIVE" : "PAUSED"; $("sel-speed").disabled = S.playing === "feed";
     mode.className = `mode${!on ? "" : S.playing ? " live" : " paused"}`;
     $("btn-play").textContent = S.playing ? "Pause" : on ? "Resume" : "Play as live";
     $("replay-time").textContent = on ? when(cutTime() - STEP) : "";
@@ -471,14 +618,15 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   function moveReplay(to) {
     S.cut = Math.max(1, Math.min(S.result.count, to));
     if ($("chk-follow").checked) { const width = S.view.end - S.view.start; S.view = { start: cutTime() - width, end: cutTime(), name: S.view.name }; if (S.view.start < S.result.start) S.view = { start: S.result.start, end: S.result.start + width, name: null }; }
-    if (S.cut >= S.result.count && S.playing) pauseReplay();
+    if (S.cut >= S.result.count && S.playing && S.playing !== "feed") pauseReplay();
     draw(); if (S.leftTab === "alarms") renderLeft();
   }
-  function pauseReplay() { clearInterval(S.playing); S.playing = null; }
+  function pauseReplay() { if (S.playing === "feed") S.page.stopFeed(); else clearInterval(S.playing); S.playing = null; }
   function stopReplay() { pauseReplay(); S.cut = null; }
   function playReplay() {
     if (S.playing) { pauseReplay(); renderReplay(); return; }
     if (S.cut === null || S.cut >= S.result.count) S.cut = Math.max(1, Math.round((S.view.start - S.result.start) / STEP) + 1);
+    if (S.page.startFeed && S.page.startFeed()) { moveReplay(S.cut); return; }
     const begin = () => { const speed = Number($("sel-speed").value), slow = speed < 4; S.playing = setInterval(() => moveReplay(S.cut + Math.max(1, Math.round(speed / 4))), slow ? 1000 / speed : 250); };
     begin(); moveReplay(S.cut);
   }
@@ -636,19 +784,22 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     const host = $("tab-library");
     if (!libraryBuilt) {
       libraryBuilt = true;
-      const cats = [...new Set(S.formulas.map((f) => f.category))], list = h("div", {}), count = h("span", { cls: "note" });
-      const q = h("input", { type: "search", placeholder: "Search 200 formulas, e.g. pump fillage", "aria-label": "Search formulas" }), cat = h("select", { "aria-label": "Category" }, h("option", { value: "" }, "All categories"), h("option", { value: "*" }, "Favorites"), h("option", { value: "~" }, "Recently used"), cats.map((c) => h("option", { value: c }, c)));
+      const P = S.page, count1 = (l) => S.formulas.filter((f) => P.library(f) === l).length; let lib = P.lastLibrary || "Default";
+      const seg = h("div", { cls: "seg", role: "group", "aria-label": "Library" }), cats = [...new Set(S.formulas.map((f) => f.category))], list = h("div", {}), count = h("span", { cls: "note" });
+      const q = h("input", { type: "search", placeholder: "Search formulas, e.g. pump fillage", "aria-label": "Search formulas" }), cat = h("select", { "aria-label": "Category" }, h("option", { value: "" }, "All categories"), h("option", { value: "*" }, "Favorites"), h("option", { value: "~" }, "Recently used"), cats.map((c) => h("option", { value: c }, c)));
       const update = () => {
-        const pool = S.formulas.filter((f) => (cat.value === "*" ? S.fav.includes(f.id) : cat.value === "~" ? S.recent.includes(f.id) : !cat.value || f.category === cat.value) && matches(q.value, [f.id, f.name, f.description, f.formula, f.category, ...f.equipment, ...f.inputs.map((n) => (S.tagByName[n] || {}).title || "")].join(" ")));
+        fill(seg, ["Default", "Beta", "Mine"].map((l) => h("button", { type: "button", "aria-pressed": String(l === lib), onclick: () => { lib = P.lastLibrary = l; update(); } }, `${l} ${count1(l)}`)));
+        const pool = S.formulas.filter((f) => P.library(f) === lib && (cat.value === "*" ? S.fav.includes(f.id) : cat.value === "~" ? S.recent.includes(f.id) : !cat.value || f.category === cat.value) && matches(q.value, [f.id, f.name, f.description, f.formula, f.category, ...f.equipment, ...f.inputs.map((n) => (S.tagByName[n] || {}).title || "")].join(" ")));
         count.textContent = `${pool.length} formula${pool.length === 1 ? "" : "s"}`;
-        fill(list, pool.map((f) => h("div", { cls: "item" }, h("div", { cls: "top" },
+        if (!pool.length) fill(list, h("p", { cls: "note" }, lib === "Beta" && !count1(lib) ? "The Beta formulas come with the backend update, which is not on this server yet." : lib === "Mine" && !count1(lib) ? "Nothing here yet. Build a formula in the Builder and save it to your library." : "No formula matches that search."));
+        else fill(list, pool.map((f) => h("div", { cls: "item" }, h("div", { cls: "top" },
           h("button", { type: "button", cls: "star", "aria-label": `Favorite ${f.name}`, "aria-pressed": String(S.fav.includes(f.id)), onclick: (e) => { S.fav = S.fav.includes(f.id) ? S.fav.filter((x) => x !== f.id) : [...S.fav, f.id]; e.target.setAttribute("aria-pressed", String(S.fav.includes(f.id))); remember(); } }, "★"),
-          h("strong", {}, `${f.id} ${f.name}`), h("button", { type: "button", cls: "secondary chip", onclick: () => { S.recent = [f.id, ...S.recent.filter((x) => x !== f.id)].slice(0, 20); insertCode(f.code); remember(); } }, "Add to code")),
+          h("strong", { tabindex: 0, "data-tip": `formula:${f.id}:` }, `${f.id} ${f.name} `, P.beta(f)), P.oneStream(f) ? h("button", { type: "button", cls: "secondary chip", onclick: guard(async (e) => { if (f.preload) await P.openFormula(f.id); else { const on = drawn().filter((k) => k.startsWith("tag:")); await P.openFormula(f.id, on.length ? on[0].slice(4) : "TP"); } }), title: f.preload ? `Draws on ${f.preload.stream}, well ${f.preload.well}` : "Draws on the first stream that is on" }, "Draw it") : "", h("button", { type: "button", cls: "secondary chip", onclick: () => { S.recent = [f.id, ...S.recent.filter((x) => x !== f.id)].slice(0, 20); insertCode(f.code); remember(); } }, "Add to code")),
           h("p", {}, h("code", {}, f.formula), f.unit ? ` ${f.unit}` : ""), h("p", {}, f.description),
           h("details", {}, h("summary", {}, "Details"), h("p", {}, `Equipment: ${f.equipment.join(", ")}. `, f.windows.length ? `Looks back ${f.windows.join(", ")}. ` : "No history needed. ", f.choices.length ? `You choose: ${f.choices.join(", ")}.` : ""), f.limitations.map((x) => h("p", {}, x)), h("p", {}, "Any limit in this formula is an editable demonstration value, not an operating limit.")))));
       };
       q.addEventListener("input", update); cat.addEventListener("change", update);
-      fill(host, h("div", { cls: "bar filters" }, q, cat, count), list); update();
+      fill(host, h("div", { cls: "bar filters" }, seg, q, cat, count), list); update();
     }
   }
 
@@ -659,7 +810,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   function renderFunctions() {
     if (functionsBuilt) return; functionsBuilt = true;
     const list = h("div", {}), q = h("input", { type: "search", placeholder: "Search functions, e.g. smooth, deadband, gap", "aria-label": "Search functions" });
-    const update = () => fill(list, S.functions.filter((f) => matches(q.value, [f.name, f.description, f.behavior, ...f.aliases].join(" "))).map((f) => h("div", { cls: "item" }, h("strong", {}, f.name), functionDoc(f))));
+    const update = () => fill(list, S.functions.filter((f) => matches(q.value, [f.name, f.description, f.behavior, ...f.aliases].join(" "))).map((f) => h("div", { cls: "item" }, h("strong", { tabindex: 0, "data-tip": `fn:${f.name}` }, f.name, f.library === "Beta" ? h("span", { cls: "beta" }, "Beta") : ""), functionDoc(f))));
     q.addEventListener("input", update); fill($("tab-functions"), h("div", { cls: "bar filters" }, q), list); update();
   }
 
@@ -677,7 +828,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   async function openCalc(id) {
     if (changed() && !(await confirmBox("Open another calculation?", "Your unsaved changes will be lost."))) return;
     const c = await api(`/sandbox/calculations/${id}`);
-    S.calc = { id: c.id, name: c.name, revision: c.revision, params: JSON.stringify(c.params) }; S.savedSource = c.source; S.params = { ...c.params }; S.why = S.compare = S.fleet = null; useLayout({});
+    S.calc = { id: c.id, name: c.name, revision: c.revision, params: JSON.stringify(c.params) }; S.savedSource = c.source; S.params = { ...c.params }; S.why = S.compare = S.fleet = null; freshLayout();
     $("calc-name").value = c.name; editor.setValue(c.source); editor.clearHistory(); showRight("code"); saveNote(); await run();
   }
   const changed = () => editor.getValue() !== S.savedSource || (S.calc ? JSON.stringify(S.params) !== (S.calc.params || "{}") : Object.keys(S.params).length > 0);
@@ -719,7 +870,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   function download(name, text, type) { const a = h("a", { href: URL.createObjectURL(new Blob([text], { type })), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
   function csv(which) {
     const R = S.result, n = S.cut ?? R.count, a = which === "view" ? Math.max(0, Math.ceil((S.view.start - R.start) / STEP)) : 0, b = which === "view" ? Math.min(n, Math.floor((S.view.end - R.start) / STEP) + 1) : n;
-    const columns = [...Object.keys(S.series).filter((k) => k.startsWith("tag:") && dataOf(k)).map((k) => [labelOf(k), dataOf(k).unit, dataOf(k).values]), ...R.outputs.map((o) => [o.name, o.unit, o.values])];
+    const columns = [...Object.keys(S.series).filter((k) => k.startsWith("tag:") && dataOf(k)).map((k) => [labelOf(k), dataOf(k).unit, dataOf(k).values]), ...(S.page.csvColumns ? S.page.csvColumns() : []), ...calcView().outputs.map((o) => [o.name, o.unit, o.values])];
     const cell = (v) => { let s = v === null || v === undefined ? "" : String(v); if (typeof v === "string" && /^[=+\-@\t]/.test(s)) s = `'${s}`; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
     const rows = [["dateTime", ...columns.map(([x, u]) => (u ? `${x} (${u})` : x))].map(cell).join(",")];
     for (let i = a; i < b; i++) rows.push([`${when(R.start + i * STEP)}:00`, ...columns.map((c) => c[2][i])].map(cell).join(","));
@@ -795,11 +946,11 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   // ------------------------------------------------------------------ start
 
   async function setWell(w) {
-    S.well = w; $("sel-well").value = w; S.why = null; stopReplay();
+    S.well = w; $("sel-well").value = w; S.why = null; stopReplay(); S.signals = null; fire("well");
     await run();
   }
   function applyTheme() {
-    document.documentElement.style.colorScheme = S.theme === "auto" ? "light dark" : S.theme; $("btn-theme").textContent = `Theme: ${S.theme[0].toUpperCase()}${S.theme.slice(1)}`; hatch = null; if (S.result) { draw(); renderAxes(); }
+    document.documentElement.style.colorScheme = S.theme === "auto" ? "light dark" : S.theme; $("btn-theme").textContent = `Theme: ${S.theme[0].toUpperCase()}${S.theme.slice(1)}`; hatch = null; if (S.result) { draw(); renderAxes(); } fire("theme");
   }
   async function refreshLayouts() {
     const { layouts } = await api("/sandbox/layouts"); S.layouts = layouts;
@@ -811,22 +962,24 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     S.ref = ref; S.functions = fns.functions; S.formulas = forms.formulas;
     for (const f of S.functions) for (const n of [f.name, ...f.aliases]) S.fnByName[n] = f;
     for (const t of ref.tags) for (const n of t.names) S.tagByName[n] = t;
-    $("auth").hidden = true; $("app").hidden = false; $("btn-signout").hidden = false; $("well-label").hidden = false; banner("");
+    $("auth").hidden = true; $("app").hidden = false; $("learn-wrap").hidden = $("panel-buttons").hidden = false; $("btn-signout").hidden = false; $("well-label").hidden = false; banner("");
     if (!editor) {
       const old = recall();
       S.params = old.params || {}; S.calc = old.calc || null; S.savedSource = old.savedSource ?? ""; S.fav = old.fav || []; S.recent = old.recent || []; useLayout(old.layout || {});
+      S.calcOn = old.calcOn !== false; S.streamsOpen = old.streamsOpen !== false; S.panel = old.panel === undefined ? (innerWidth >= 1500 ? "code" : null) : old.panel; S.learn = Boolean(old.learn); S.page.view = old.view; fire("recall", old);
       if (S.calc) { const live = await api(`/sandbox/calculations/${S.calc.id}`).catch((e) => { if (e.name === "AbortError") throw e; return null; }); if (live) { S.calc = { id: live.id, name: live.name, revision: live.revision, params: JSON.stringify(live.params) }; S.savedSource = live.source; } else S.calc = null; }
       S.well = ref.wells.some((w) => w.well === old.well) ? old.well : ref.wells[0].well; $("calc-name").value = old.name || "Pressure watch"; if (old.right) $("app").style.setProperty("--right", old.right);
       fill($("sel-well"), ref.wells.map((w) => h("option", { value: w.well, selected: w.well === S.well }, w.name)));
       makeEditor(old.source || STARTER); fill($("b-op"), OPS.map(([v, t]) => h("option", { value: v }, t))); fillBuilder(); showRight("code"); showHelp();
       fill($("ranges"), Object.keys(RANGES).map((n) => h("button", { type: "button", onclick: () => setRange(n) }, n)));
-      chart = echarts.init($("chart"), null, { renderer: "canvas" }); new ResizeObserver(() => chart.resize()).observe($("chart"));
-      chart.on("datazoom", () => { const z = chart.getOption().dataZoom[0]; S.view = { start: z.startValue, end: z.endValue, name: null }; markRange(); clearTimeout(chart.redraw); chart.redraw = setTimeout(() => (chart.held ? chart.setOption({ series: drawn().map((id) => ({ id, data: pointsOf(id) })) }) : draw()), chart.held ? 25 : 90); });
+      chart = echarts.init($("chart"), null, { renderer: "canvas" }); let size = ""; new ResizeObserver(() => { const now = `${$("chart").clientWidth}x${$("chart").clientHeight}`; if (now === size) return; size = now; chart.resize(); if (S.result && !chart.held) draw(); }).observe($("chart"));
+      chart.on("datazoom", () => { const z = chart.getOption().dataZoom[0]; S.view = { start: z.startValue, end: z.endValue, name: null }; markRange(); clearTimeout(chart.redraw); chart.redraw = setTimeout(() => (chart.held ? chart.setOption({ series: liveLines.map((l) => ({ id: l.id, data: pointsIn(l.values) })) }) : draw()), chart.held ? 25 : 90); });
+      $("chart").parentElement.addEventListener("wheel", (e) => { if (chart.tall && !e.ctrlKey && !e.metaKey) e.stopPropagation(); }, { capture: true, passive: true });
       $("chart").addEventListener("pointerdown", () => { chart.held = true; });
       addEventListener("pointerup", () => { if (!chart.held) return; chart.held = false; if (S.result && S.view.name === null) setTimeout(draw, 30); });
-      chart.getZr().on("click", guard(async (e) => { if (!S.result.states.length || !chart.containPixel({ gridIndex: 0 }, [e.offsetX, e.offsetY])) return; const exact = chart.convertFromPixel({ xAxisIndex: 0 }, e.offsetX), slack = Math.max(STEP, (S.view.end - S.view.start) / 100), t = S.hover && Math.abs(S.hover - exact) <= slack ? S.hover : S.result.start + Math.round((exact - S.result.start) / STEP) * STEP; if (t >= S.result.start && t < cutTime()) await askWhy(S.why && S.result.states.some((s) => s.key === S.why.state) ? S.why.state : S.result.states[0].key, t); }));
+      chart.getZr().on("click", guard(async (e) => { if (!S.result.states.length || !rows.some((r, i) => r.type === "main" && chart.containPixel({ gridIndex: i }, [e.offsetX, e.offsetY]))) return; const exact = chart.convertFromPixel({ xAxisIndex: 0 }, e.offsetX), slack = Math.max(STEP, (S.view.end - S.view.start) / 100), t = S.hover && Math.abs(S.hover - exact) <= slack ? S.hover : S.result.start + Math.round((exact - S.result.start) / STEP) * STEP; if (t >= S.result.start && t < cutTime()) await askWhy(S.why && S.result.states.some((s) => s.key === S.why.state) ? S.why.state : S.result.states[0].key, t); }));
     }
-    saveNote(); await refreshLayouts(); await run();
+    fire("enter"); saveNote(); await refreshLayouts(); await run();
   }
 
   $("auth-form").addEventListener("submit", guard(async (e) => {
@@ -844,7 +997,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     const v = e.target.value; e.target.value = ""; if (!v) return;
     if (v === "\u0000save") { const name = await askBox("Save this chart layout", "Layout name"); if (name) { await api("/sandbox/layouts", { method: "PUT", body: { name, body: layoutBody() } }); await refreshLayouts(); } return; }
     if (v === "\u0000delete") { const name = await choiceBox("Delete a layout", "Pick the layout to delete.", S.layouts.map((l) => l.name)); if (name) { await api(`/sandbox/layouts?name=${encodeURIComponent(name)}`, { method: "DELETE" }); await refreshLayouts(); } return; }
-    useLayout(structuredClone(S.layouts.find((l) => l.name === v).body)); adoptSeries(); await loadRaw(); draw(); renderAxes(); remember();
+    useLayout(structuredClone(S.layouts.find((l) => l.name === v).body)); adoptSeries(); await loadRaw(); draw(); renderAxes(); remember(); fire("ran");
   }));
   $("sel-csv").addEventListener("change", (e) => { if (e.target.value) csv(e.target.value); e.target.value = ""; });
   $("btn-full").addEventListener("click", () => { if (document.fullscreenElement) document.exitFullscreen(); else document.querySelector(".left").requestFullscreen(); });
@@ -854,7 +1007,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   $("replay-at").addEventListener("input", (e) => { pauseReplay(); moveReplay(Number(e.target.value)); });
   $("sel-speed").addEventListener("change", () => { if (S.playing) { pauseReplay(); playReplay(); } });
   $("btn-save").addEventListener("click", guard(save));
-  $("btn-new").addEventListener("click", guard(async () => { if (changed() && !(await confirmBox("Start a new calculation?", "Your unsaved changes will be lost."))) return; S.calc = null; S.savedSource = ""; S.params = {}; S.why = S.compare = S.fleet = null; useLayout({}); $("calc-name").value = ""; editor.setValue('# Write a calculation, or add one from the formula library.\n\nDP = TP - CP\n\noutput("DP", DP, unit="psi")\n'); editor.clearHistory(); showRight("code"); saveNote(); await run(); }));
+  $("btn-new").addEventListener("click", guard(async () => { if (changed() && !(await confirmBox("Start a new calculation?", "Your unsaved changes will be lost."))) return; S.calc = null; S.savedSource = ""; S.params = {}; S.why = S.compare = S.fleet = null; freshLayout(); $("calc-name").value = ""; editor.setValue('# Write a calculation, or add one from the formula library.\n\nDP = TP - CP\n\noutput("DP", DP, unit="psi")\n'); editor.clearHistory(); showRight("code"); saveNote(); await run(); }));
   $("calc-name").addEventListener("input", remember);
   $("b-op").addEventListener("change", fillBuilder); $("builder").addEventListener("focusin", fillBuilder);
   $("builder").addEventListener("submit", (e) => {
@@ -869,6 +1022,8 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   }
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => S.theme === "auto" && applyTheme());
 
+  const WB = { S, $, h, fill, api, guard, num, when, hours, css, palette, isDark, banner, remember, hooks, STEP, labelOf, dataOf, colorOf, addSeries, dropEmptyAxes, adoptSeries, loadRaw, draw: () => draw(), run, runSoon, drawn, spanAt, cutTime, inView, asSpans, tint, matches, setWell: (w) => setWell(w), setRange, moveReplay, renderReplay, renderLibrary, rebuildLibrary: () => { libraryBuilt = false; if (S.rightTab === "library") renderLibrary(); }, showRight, insertCode, hint, confirmBox, calcView, renderAxes, editor: () => editor, chart: () => chart, rows: () => rows, sizePanels: () => { if (editor) editor.refresh(); if (chart) chart.resize(); } };
+  for (const part of window.FDS_PARTS || []) part(WB);
   S.theme = recall().theme || "auto"; applyTheme();
   let old = null; try { old = JSON.parse(sessionStorage.getItem("fds-session")); } catch { old = null; }
   if (!window.echarts) banner("The chart library could not load. Check your internet connection and refresh.", true);
