@@ -1,0 +1,15 @@
+{
+  "brief_ms": 2700000, "frozen_ms": 10800000,
+  "quick": {"brief_ms": 15000, "frozen_ms": 30000},
+  "rules": [
+    {
+      "name": "tubing_casing_dp", "tags": ["DP_AVG"], "state": "HIGH", "direction": "high",
+      "enter": 100, "enter_for": "30s", "clear": 85, "clear_for": "20s", "notify_after": "60s"
+    },
+    {
+      "name": "test_drop", "tags": ["BT_HARD_DROP", "BT_V_SNAP", "BT_STEADY"],
+      "state": "LOW", "direction": "low", "enter": 190, "enter_for": "15s",
+      "clear": 196, "clear_for": "10s", "notify_after": "30s"
+    }
+  ]
+}

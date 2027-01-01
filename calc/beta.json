@@ -1,0 +1,200 @@
+[
+  {
+    "id": "B01",
+    "name": "Fast RSI",
+    "category": "Beta: momentum",
+    "formula": "rsi(X, 6)",
+    "unit": "",
+    "description": "Share of the last few moves that were upward. Reacts first.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "Near 100: almost every recent move was up.",
+      "low": "Near 0: almost every recent move was down.",
+      "misleads": "Pins near 0 or 100 in a hard move and stops telling you how hard.",
+      "history": "2 hours"
+    }
+  },
+  {
+    "id": "B02",
+    "name": "Slow RSI",
+    "category": "Beta: momentum",
+    "formula": "rsi(X, 21)",
+    "unit": "",
+    "description": "The same share over a longer run. The anchor the fast one is judged against.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "Near 100: the longer run is upward.",
+      "low": "Near 0: the longer run is downward.",
+      "misleads": "Turns late by design.",
+      "history": "6 hours"
+    }
+  },
+  {
+    "id": "B03",
+    "name": "Rolling Delta RSI",
+    "category": "Beta: momentum",
+    "formula": "rolling_delta(X)",
+    "unit": "",
+    "description": "Fast RSI minus slow RSI, averaged over four readings. Shows recent movement breaking from the longer run.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "Above 0: turning up against the longer run.",
+      "low": "Below 0: turning down against the longer run.",
+      "misleads": "Shrinks back toward 0 in the deepest part of a fall, when both RSIs are pinned.",
+      "history": "6 hours"
+    }
+  },
+  {
+    "id": "B04",
+    "name": "Resistance Band",
+    "category": "Beta: momentum",
+    "formula": "resistance_band(X)",
+    "unit": "",
+    "description": "The rolling delta with a pull that stiffens near 0 and 100, so a pinned signal keeps counting.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "Well above 0: a hard move up.",
+      "low": "Well below 0: a hard move down.",
+      "misleads": "A near-frozen sensor can read as extreme. Pair it with Frozen Signal.",
+      "history": "6 hours"
+    }
+  },
+  {
+    "id": "B05",
+    "name": "Kalman Speed",
+    "category": "Beta: momentum",
+    "formula": "kalman_speed(X)",
+    "unit": "",
+    "description": "Direction and speed, counted in this asset's own normal changes per reading.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "Above 0: moving up now.",
+      "low": "Below 0: moving down now.",
+      "misleads": "On a noisy signal it crosses 0 often. The size matters more than the sign.",
+      "history": "10 hours"
+    }
+  },
+  {
+    "id": "B06",
+    "name": "Band Times Speed",
+    "category": "Beta: momentum",
+    "formula": "resistance_band(X) * (1 + abs(kalman_speed(X)))",
+    "unit": "",
+    "description": "The resistance band, made larger when the signal is also moving fast.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "A hard, fast move up.",
+      "low": "A hard, fast move down.",
+      "misleads": "Fades as soon as the move slows, even if the level is still bad.",
+      "history": "10 hours"
+    }
+  },
+  {
+    "id": "B07",
+    "name": "Move Size",
+    "category": "Beta: momentum",
+    "formula": "move_size(X)",
+    "unit": "",
+    "description": "The latest change, counted in this asset's own normal changes.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "3: a rise three times the usual size.",
+      "low": "-3: a drop three times the usual size.",
+      "misleads": "Sees one reading at a time, so it misses a slow slide. The three-size probe missed the slow slide and the repeated two-size drops.",
+      "history": "10 hours"
+    }
+  },
+  {
+    "id": "B08",
+    "name": "Band Rarity",
+    "category": "Beta: momentum",
+    "formula": "rarity(resistance_band(X), \"30d\")",
+    "unit": "",
+    "description": "How rare the current band is for this asset over its own last 30 days: 500 means one reading in 500.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "Hundreds or more: rarely this extreme for this asset.",
+      "low": "1 to 20: ordinary for this asset.",
+      "misleads": "A bad condition that lasts for weeks becomes ordinary to its own history.",
+      "history": "15 days"
+    }
+  },
+  {
+    "id": "B09",
+    "name": "Fade Check",
+    "category": "Beta: momentum",
+    "formula": "rolling_delta(X) < 0 AND kalman_speed(X) > 0",
+    "unit": "",
+    "description": "True when the delta still reads down but the speed has already turned up. The two views disagree.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "True: the fall may be ending.",
+      "low": "False: the two views agree.",
+      "misleads": "Flickers on a quiet signal. Use it only after Band Rarity is high.",
+      "history": "10 hours"
+    }
+  },
+  {
+    "id": "B10",
+    "name": "Frozen Signal",
+    "category": "Beta: momentum",
+    "formula": "is_frozen(X, \"3h\")",
+    "unit": "",
+    "description": "True when readings keep arriving but the value has not changed for three hours.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "True: check the sensor before trusting any other result.",
+      "low": "False: the value is moving.",
+      "misleads": "Setpoints, shut-in equipment and zero rates sit still for good reasons.",
+      "history": "3 hours"
+    }
+  },
+  {
+    "id": "B11",
+    "name": "Needs Attention",
+    "category": "Beta: momentum",
+    "formula": "hold_for(rarity(resistance_band(X), \"30d\") >= H AND NOT is_frozen(X, \"3h\"), \"30m\")",
+    "unit": "",
+    "description": "True when the move is rare for this asset, has lasted 30 minutes, and the sensor is alive.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "True: look at this asset.",
+      "low": "False: nothing unusual for this asset.",
+      "misleads": "Says unusual, not wrong. It cannot tell a failure from a planned change. It also flagged the planned shut-in. Check the status tag before notifying.",
+      "history": "15 days"
+    }
+  }
+]

@@ -1,0 +1,12 @@
+{
+ "formula_id": "191",
+ "sandbox": "X = TP\nPOTENTIAL_MEASUREMENT_SPIKE = abs(rolling_zscore(X, \"24h\")) > 4\noutput(\"Potential Measurement Spike\", POTENTIAL_MEASUREMENT_SPIKE)",
+ "python": "import numpy as np\nimport pandas as pd\n\n\ndef potential_measurement_spike(x: pd.Series) -> pd.Series:\n    # On a 15-minute grid, 72 known readings cover three quarters of a day.\n    day = x.rolling(96, min_periods=72)\n    mean = day.mean()\n    spread = day.std()\n    enough = spread > 1e-9 * np.maximum(1, mean.abs())\n    score = (x - mean) / spread.where(enough)\n    return score.astype(\"Float64\").abs() > 4",
+ "python_note": "",
+ "endpoint": "import requests\n\nbase = \"http://127.0.0.1:8001\"\nlogin = {\"username\": \"demo\", \"password\": \"demo\", \"companyId\": \"000\"}\ntoken = requests.post(f\"{base}/zdapi/auth/login\", params=login).json()[\"token\"]\n\nreply = requests.post(\n    f\"{base}/sandbox/formulas/191/apply\",\n    params={\"companyId\": \"000\"},\n    headers={\"Authorization\": f\"Bearer {token}\"},\n    json={\"stream\": \"TP\", \"well\": 3, \"params\": {}},\n).json()\nvalues = reply[\"outputs\"][0][\"values\"]           # one per 15 minutes, None when missing",
+ "sql": "-- Potential Measurement Spike beside each reading\n-- Prepare this stream first with python -m db.defaults --well 3 --stream TP\nSELECT s.close_ts, b.close AS reading, b.reading_count, s.value AS potential_measurement_spike\nFROM default_value AS s\nJOIN tag AS t ON t.tag_id = s.tag_id\nJOIN event_bar AS b ON b.tag_id = s.tag_id AND b.bar_type = s.bar_type AND b.close_ts = s.close_ts\nWHERE s.well = :well AND t.short_name = :tag\n  AND s.bar_type = 'TIME_15M' AND s.formula_id = '191'\n  AND s.close_ts BETWEEN :start AND :end\nORDER BY s.close_ts;",
+ "sql_params": {
+  "well": 3,
+  "tag": "TP"
+ }
+}

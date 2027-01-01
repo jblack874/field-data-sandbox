@@ -1,0 +1,320 @@
+[
+  {
+    "id": "B12",
+    "name": "Delta and Speed Gap",
+    "category": "Beta: momentum",
+    "formula": "speed_gap(rolling_delta(X), kalman_speed(X))",
+    "unit": "",
+    "description": "Divide delta and speed by their own seven-day standard deviations, then subtract speed from delta.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "Delta points up more strongly than speed does.",
+      "low": "Speed points up more strongly than delta does.",
+      "misleads": "A wide gap can mean that delta has faded while a fall continues.",
+      "history": "At least 336 earlier values of each signal in seven days"
+    }
+  },
+  {
+    "id": "B13",
+    "name": "Snap-Back",
+    "category": "Beta: momentum",
+    "formula": "snap_back(X, \"share\")",
+    "unit": "",
+    "description": "After a four-size move within six readings, show the share recovered from the furthest point.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "1 means back to the starting level.",
+      "low": "0 means still at the furthest point.",
+      "misleads": "A second move can blend into the first. Tracking stops at full recovery or after 96 readings.",
+      "history": "41 changes, then a qualifying move"
+    }
+  },
+  {
+    "id": "B14",
+    "name": "Snap-Back Time",
+    "category": "Beta: momentum",
+    "formula": "snap_back(X, \"time\")",
+    "unit": "readings",
+    "description": "Count readings from the furthest point of a four-size move to its first half-recovery.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "A long wait for half the move to unwind.",
+      "low": "The move came halfway back quickly.",
+      "misleads": "Blank until half of the move has been recovered. Unfinished moves drop out after 96 readings.",
+      "history": "41 changes, a four-size move and a half-recovery"
+    }
+  },
+  {
+    "id": "B15",
+    "name": "Double Down",
+    "category": "Beta: momentum",
+    "formula": "snap_back(X, \"extension\")",
+    "unit": "",
+    "description": "Show further movement in the original direction as a share of the move that first reached four sizes.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "1 means it has gone as far again.",
+      "low": "0 means it has gone no further or has started back.",
+      "misleads": "A move still in progress can look like a new push.",
+      "history": "41 changes, then a qualifying move"
+    }
+  },
+  {
+    "id": "B16",
+    "name": "Snap-Back Drift",
+    "category": "Beta: momentum",
+    "formula": "snap_back(X, \"drift\")",
+    "unit": "",
+    "description": "Divide the median half-recovery time in the past two days by the median in the two days before.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "Above 1 means recent recoveries took longer.",
+      "low": "Below 1 means recent recoveries were faster.",
+      "misleads": "Counts completed half-recoveries once each. A few events can dominate the result.",
+      "history": "Four days and a completed half-recovery in both windows"
+    }
+  },
+  {
+    "id": "B17",
+    "name": "MACD Histogram",
+    "category": "Beta: momentum",
+    "formula": "macd_histogram(X)",
+    "unit": "sizes",
+    "description": "Subtract the nine-reading average from the gap between 12 and 26 reading exponential averages, in normal steps.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "Recent momentum is above its own average.",
+      "low": "Recent momentum is below its own average.",
+      "misleads": "Can turn upward during an ongoing decline. The slow slide missed this probe in the public shape test.",
+      "history": "41 changes"
+    }
+  },
+  {
+    "id": "B19",
+    "name": "Stochastic Position",
+    "category": "Beta: momentum",
+    "formula": "trend_window(X, \"position\")",
+    "unit": "",
+    "description": "Find the current position between the low and high of the last 14 readings, from 0 to 100.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "100 is the high of the window.",
+      "low": "0 is the low of the window.",
+      "misleads": "An old extreme leaving the window can change the answer even if the latest reading holds steady.",
+      "history": "14 readings"
+    }
+  },
+  {
+    "id": "B20",
+    "name": "Efficiency",
+    "category": "Beta: momentum",
+    "formula": "trend_window(X, \"efficiency\")",
+    "unit": "",
+    "description": "Divide the absolute net change by all movement over the last 14 steps.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "Near 1 means movement was mostly in one direction.",
+      "low": "Near 0 means gains and losses cancelled.",
+      "misleads": "One large spike can look like steady movement until it reverses.",
+      "history": "15 readings"
+    }
+  },
+  {
+    "id": "B21",
+    "name": "CUSUM Down",
+    "category": "Beta: momentum",
+    "formula": "cusum(move_size(X), \"down\")",
+    "unit": "sizes",
+    "description": "Accumulate drops after subtracting half a size per step. Show the crossing value, then reset at five.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "Repeated drops or a large step.",
+      "low": "Little movement left after the allowance.",
+      "misleads": "A single outlier can cross five. The first reading after a crossing starts a new sum. The stair-step drops did not reach the probe threshold in the shape test.",
+      "history": "41 changes"
+    }
+  },
+  {
+    "id": "B22",
+    "name": "CUSUM Up",
+    "category": "Beta: momentum",
+    "formula": "cusum(move_size(X), \"up\")",
+    "unit": "sizes",
+    "description": "Accumulate rises after subtracting half a size per step. Show the crossing value, then reset at five.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "Repeated rises or a large step.",
+      "low": "Little movement left after the allowance.",
+      "misleads": "A single outlier can cross five. The first reading after a crossing starts a new sum.",
+      "history": "41 changes"
+    }
+  },
+  {
+    "id": "B23",
+    "name": "Robust Slope",
+    "category": "Beta: momentum",
+    "formula": "trend_window(X, \"slope\")",
+    "unit": "sizes/hour",
+    "description": "Take the median slope between every pair of the latest 12 readings. Express the result in normal steps per hour.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "A sustained rise.",
+      "low": "A sustained fall.",
+      "misleads": "A sharp turn may take several readings to reverse the median.",
+      "history": "41 changes"
+    }
+  },
+  {
+    "id": "B24",
+    "name": "Trend Test",
+    "category": "Beta: momentum",
+    "formula": "trend_window(X, \"trend\")",
+    "unit": "",
+    "description": "Count rising pairs minus falling pairs among the last 12 readings. Ties add nothing to the Mann–Kendall score.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "Near 66 means nearly all pairs rose.",
+      "low": "Near −66 means nearly all pairs fell.",
+      "misleads": "The score describes order. It says nothing about the size of the move or its statistical significance.",
+      "history": "12 readings"
+    }
+  },
+  {
+    "id": "B25",
+    "name": "Bollinger Position",
+    "category": "Beta: momentum",
+    "formula": "trend_window(X, \"bollinger\")",
+    "unit": "",
+    "description": "Measure distance from the last 20 readings’ average in units of two sample standard deviations.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "1 means two standard deviations above average.",
+      "low": "−1 means two standard deviations below average.",
+      "misleads": "The current reading also changes the average and spread. A flat window gives no value. The slow slide missed this probe in the public shape test.",
+      "history": "20 readings"
+    }
+  },
+  {
+    "id": "B26",
+    "name": "New Low or High",
+    "category": "Beta: momentum",
+    "formula": "new_extreme(X)",
+    "unit": "",
+    "description": "True when the current reading breaks above or below the previous 24-hour range.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "True means a new high or low.",
+      "low": "False means inside the earlier range or tied with an edge.",
+      "misleads": "The same trend can set many new records. An isolated spike can set one too.",
+      "history": "24 hours with at least 72 of 96 earlier readings"
+    }
+  },
+  {
+    "id": "B27",
+    "name": "Noise Change",
+    "category": "Beta: momentum",
+    "formula": "noise_change(X)",
+    "unit": "",
+    "description": "Divide the usual step over ten hours by the usual step over seven days. Both use only earlier movements.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "Above 1 means larger recent steps.",
+      "low": "Below 1 means smaller recent steps.",
+      "misleads": "A steady trend or a spike can raise the result even if background noise has not changed.",
+      "history": "672 earlier changes and a current reading"
+    }
+  },
+  {
+    "id": "B28",
+    "name": "Pair Divergence",
+    "category": "Beta: momentum",
+    "formula": "rolling_delta(X) - rolling_delta(Y)",
+    "unit": "",
+    "description": "Subtract the second stream’s rolling delta from the first. Start with tubing against casing.",
+    "preload": null,
+    "tip": {
+      "high": "Tubing momentum is stronger than casing momentum.",
+      "low": "Casing momentum is stronger than tubing momentum.",
+      "misleads": "Both streams can be falling together while the gap stays small.",
+      "history": "25 readings from both streams"
+    }
+  },
+  {
+    "id": "B29",
+    "name": "Breadth",
+    "category": "Beta: momentum",
+    "formula": "breadth(MDP, MP, MT, Q, VY, VB, SPM, RUN, PEAK, MINLOAD, FILL, AMPS, TP, CP, SUC, DIS, DT, RPM, OILP, OT, CT, VIB)",
+    "unit": "streams",
+    "description": "Count numeric well streams whose band is rarer than one in 100, each measured against its own past.",
+    "preload": null,
+    "tip": {
+      "high": "Several streams have unusual movement at the same time.",
+      "low": "Few reporting streams have unusual movement.",
+      "misleads": "Missing or warming streams do not vote. The shared compressor also appears on other wells.",
+      "history": "At least one stream with 1,440 valid band readings within 30 days"
+    }
+  },
+  {
+    "id": "B30",
+    "name": "Surprise",
+    "category": "Beta: momentum",
+    "formula": "log10(rarity(resistance_band(X), \"30d\"))",
+    "unit": "",
+    "description": "Show band rarity on a base-ten scale. A rise of one point means a tenfold increase in rarity.",
+    "preload": {
+      "stream": "TP",
+      "well": 3
+    },
+    "tip": {
+      "high": "3 means roughly one in a thousand.",
+      "low": "1 means roughly one in ten.",
+      "misleads": "This is the same evidence as Band Rarity, so counting both gives it twice the weight.",
+      "history": "1,440 valid band readings within 30 days"
+    }
+  }
+]

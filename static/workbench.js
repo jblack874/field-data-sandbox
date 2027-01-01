@@ -184,7 +184,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     adoptSeries();
     await loadRaw();
     if (turn !== S.run) return;
-    if (S.cut !== null) S.cut = Math.min(S.cut, result.count);
+    if (S.cut !== null) S.cut = Math.min(S.cut, S.result.count);
     if (!S.view) setRange(RANGES[S.page.view] ? S.page.view : "7d", false);
     renderParams(); draw(); renderLeft(); remember(); fire("ran");
   }
@@ -450,7 +450,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   }
 
   function draw() {
-    if (!S.result || !chart) return;
+    if (!S.result || !S.view || !chart) return; // a resize can ask for a drawing while the first data is still loading
     const R = calcView(), t0 = R.start, keys = drawn();
     const muted = css("--muted"), line = css("--line"), text = css("--text"), panel = css("--panel"), accent = css("--accent");
     const axes = S.axes.length ? S.axes : [{ id: 0, name: "", unit: "", side: "left", show: true, grid: true }];

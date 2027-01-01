@@ -1,0 +1,12 @@
+{
+ "formula_id": "159",
+ "sandbox": "X = TP\nMOVING_AVERAGE_CROSSOVER_SPREAD = rolling_avg(X, \"1h\") - rolling_avg(X, \"24h\")\noutput(\"Moving Average Crossover Spread\", MOVING_AVERAGE_CROSSOVER_SPREAD)",
+ "python": "import numpy as np\nimport pandas as pd\n\n\ndef moving_average_crossover_spread(x: pd.Series) -> pd.Series:\n    hour = x.rolling(4, min_periods=3).mean()\n    day = x.rolling(96, min_periods=72).mean()\n    return hour - day",
+ "python_note": "",
+ "endpoint": "import requests\n\nbase = \"http://127.0.0.1:8001\"\nlogin = {\"username\": \"demo\", \"password\": \"demo\", \"companyId\": \"000\"}\ntoken = requests.post(f\"{base}/zdapi/auth/login\", params=login).json()[\"token\"]\n\nreply = requests.post(\n    f\"{base}/sandbox/formulas/159/apply\",\n    params={\"companyId\": \"000\"},\n    headers={\"Authorization\": f\"Bearer {token}\"},\n    json={\"stream\": \"TP\", \"well\": 3, \"params\": {}},\n).json()\nvalues = reply[\"outputs\"][0][\"values\"]           # one per 15 minutes, None when missing",
+ "sql": "-- Moving Average Crossover Spread beside each reading\n-- Prepare this stream first with python -m db.defaults --well 3 --stream TP\nSELECT s.close_ts, b.close AS reading, b.reading_count, s.value AS moving_average_crossover_spread\nFROM default_value AS s\nJOIN tag AS t ON t.tag_id = s.tag_id\nJOIN event_bar AS b ON b.tag_id = s.tag_id AND b.bar_type = s.bar_type AND b.close_ts = s.close_ts\nWHERE s.well = :well AND t.short_name = :tag\n  AND s.bar_type = 'TIME_15M' AND s.formula_id = '159'\n  AND s.close_ts BETWEEN :start AND :end\nORDER BY s.close_ts;",
+ "sql_params": {
+  "well": 3,
+  "tag": "TP"
+ }
+}

@@ -1,0 +1,19 @@
+{
+  "id": 90001, "typeCode": "TST", "name": "Beta test bench", "seed": 7281,
+  "tags": {
+    "BT_STEADY": "Pressure held around 200 psi with noise only.",
+    "BT_SLOW_SLIDE": "Down 0.15 normal steps each reading for three days.",
+    "BT_HARD_DROP": "Down two normal steps per reading for twelve readings, then stays down.",
+    "BT_V_SNAP": "The twelve-reading fall followed immediately by the same climb.",
+    "BT_DOUBLE_DOWN": "Two twelve-reading falls with six level readings between.",
+    "BT_STAIRS": "Five small drops, each followed by a level stretch.",
+    "BT_SPIKE": "One reading eight steps high, then back to normal.",
+    "BT_BURSTS": "Quiet and loud days alternate.",
+    "BT_SNAP_FASTER": "Daily falls recover over twenty readings in the first half and six in the second.",
+    "BT_FROZEN": "The same pressure repeats for eight hours.",
+    "BT_GAPS": "Three percent missing at random plus two scheduled half-hour gaps.",
+    "BT_LOST": "No readings for twelve hours.",
+    "BT_SHUT_IN": "Pressure drifts during a planned stop, then returns.",
+    "BT_STATUS": "SHUT IN during the planned stop. RUNNING otherwise."
+  }
+}

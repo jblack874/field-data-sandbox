@@ -94,7 +94,7 @@ def test_replay_equals_the_full_run():
 
 
 def test_missing_reading_while_active_does_not_clear_or_close():
-    code = 'H = hysteresis(DP, enter=100, clear=85, enter_for="2obs", clear_for="2obs", initial="clear")\nS = state(name="S", rules=[("HIGH", H), ("NORMAL", True)])\nalarm(name="A", when=S == "HIGH")\noutput("S", S)'
+    code = 'H = hysteresis(DP, enter=100, clear=85, enter_for="2obs", clear_for="2obs", initial="clear", gaps="restart")\nS = state(name="S", rules=[("HIGH", H), ("NORMAL", True)])\nalarm(name="A", when=S == "HIGH")\noutput("S", S)'
     result = report(evaluate(pressure([80, 120, 120, 120, math.nan, 80, math.nan, 80, 80]), code, 1))
     assert names(result) == ["NORMAL", "NORMAL", "HIGH", "HIGH", "UNKNOWN", "HIGH", "UNKNOWN", "HIGH", "NORMAL"]
     [alarm] = result["alarms"]
@@ -102,7 +102,7 @@ def test_missing_reading_while_active_does_not_clear_or_close():
 
 
 def test_missing_reading_while_pending_restarts_the_count():
-    code = 'output("X", hysteresis(DP, enter=100, clear=85, enter_for="3obs", initial="clear"))'
+    code = 'output("X", hysteresis(DP, enter=100, clear=85, enter_for="3obs", initial="clear", gaps="restart"))'
     assert out(code, pressure([80, 120, 120, math.nan, 120, 120, 120])) == [False, False, False, None, False, False, True]
 
 
@@ -146,7 +146,7 @@ def test_duplicate_late_and_odd_minute_readings(folder):
 # ---------------------------------------------------------------- every formula, against a second evaluator
 
 N = 760  # a little over 7 days, so QBASE has history
-LONG = {"028": 2300, "029": 2300, "040": 2300}  # these need weeks of history
+LONG = {"B27": 2300, "B29": 2300, "B30": 2300, "B08": 2300, "B11": 2300, "028": 2300, "029": 2300, "040": 2300}  # these need weeks of history
 
 
 def rough_field(N):
@@ -400,3 +400,48 @@ def test_pandas_client(api, monkeypatch):
     assert frame.index[0] == T0 and len(frame) == N and list(frame) == ["DP2", "S"]
     assert states["start"].iloc[0] == T0 and set(frame["S"]) == set(states["state"])
     assert len(wb.alarms("Watch")) and wb.saved()["name"].tolist() == ["Watch"]
+
+
+def test_my_formula_round_trip(api):
+    body = dict(name='Joe "TP"', formula='abs(X - rolling_avg(X, "2h"))', unit="psi",
+                description="Distance from average", tip={"high":"Strong deviation"})
+    url = "/sandbox/formulas"
+    entry = api.post(url, json=body).json()
+    assert entry["library"] == "Mine" and entry["id"].startswith("my-")
+    assert entry in api.get(url).json()["formulas"]
+    key = url + "/" + entry["id"]
+    assert api.post(key + "/apply", json={"stream":"CP","well":1}).json()["ok"]
+    assert api.put(key, json=body | {"formula":"X > 10"}).json()["demo"]["kind"] == "bool"
+    for expr in ["TP", "X + TP", 'tag(20001,"F7") + X', 'X.__class__', 'X\nimport os', "1/0", 'X + 1; X']:
+        assert api.put(key, json=body | {"formula":expr}).status_code == 422
+    assert api.delete(key).status_code == 200
+    assert api.delete(key).status_code == 404
+    for shipped in ["B01", "001"]:
+        assert api.delete(url+"/"+shipped).status_code == api.put(url+"/"+shipped, json=body).status_code == 403
+
+
+def test_every_single_stream_on_all_wells(by_length):
+    items = [t for t in catalog() if t["one_stream"]]
+    assert len(items) >= 64
+    assert len([t for t in items if t["library"] == "Default"]) == 53
+    for item in items:
+        assert len(item["demo"]["input"]) == len(item["demo"]["output"]) == 120
+        field, _ = by_length(LONG.get(item["id"], N))
+        for well in range(1, 26):
+            result, = evaluate(field, item["code"], well).outputs.values()
+            assert any(v is not None for v in report_values(result)), (well, item["id"])
+
+
+def report_values(result):
+    from calc.engine import plain
+    return plain(result)
+
+def test_missing_pauses_by_default():
+    code = 'output("X", hysteresis(DP, enter=100, clear=85, enter_for="3obs", initial="clear"))'
+    x = pressure([80,120,120,math.nan,120,120,120])
+    expected = [False,False,False,None,True,True,True]
+    assert out(code,x)==expected
+    assert out('output("X",hold_for(DP >= 100,"30m"))',x)==expected
+    assert out('output("X",hold_for(DP >= 100,"30m",gaps="restart"))',x)[4:]==[False,False,True]
+    with pytest.raises(CalcError):
+        out('output("X",hold_for(DP >= 100,"30m",gaps="ignore"))',x)

@@ -69,7 +69,7 @@ def agreed_backend(inner):
 
     def all_formulas():
         from calc.templates import catalog
-        default = [f | {"library": "Default", "one_stream": "X" in f["choices"] and not {"Y", "B", "G"} & set(f["choices"]) and not f["inputs"], "preload": None, "tip": None, "code_card": None, "demo": None} for f in catalog()]
+        default = [f | {"library": "Default", "one_stream": "X" in f["choices"] and not {"Y", "B", "G"} & set(f["choices"]) and not f["inputs"], "preload": None, "tip": None, "code_card": None, "demo": None} for f in catalog() if f.get("library", "Default") == "Default"]
         return default + [beta(*b) for b in BETA] + list(mine.values())
 
     @outer.get("/sandbox/formulas")
@@ -391,7 +391,7 @@ def test_steps_and_code_say_the_same_thing(sites, visit):
       }
       return { bad, n };
     }""")
-    assert wrong == {"bad": [], "n": 53}
+    assert wrong["bad"] == [] and wrong["n"] >= 53  # 53 Default ones, plus the Beta ones once the server has them
 
 
 def test_fits_at_1280_and_stacks_when_narrow(sites, visit):

@@ -35,7 +35,9 @@ class Fn:
     def as_dict(self) -> dict[str, Any]:
         return {"name": self.name, "syntax": self.syntax, "behavior": self.behavior, "description": self.description,
                 "example": self.example, "caution": self.caution, "returns": self.returns, "aliases": self.aliases,
-                "params": [{"name": p, "type": TYPE_TEXT[t], "required": d is REQUIRED} for p, t, d in self.params]}
+                "library": "Beta" if getattr(self.impl,"__module__","") in {"calc.beta", "calc.beta_more"} else "Default",
+                "params": [{"name": p, "type": TYPE_TEXT[t], "kind": {"nums": "num", "anys": "any", "group": "any"}.get(t, t.rstrip("?")), "required": d is REQUIRED,
+                            "default": None if d is REQUIRED else d} for p, t, d in self.params]}
 
 
 TYPE_TEXT = {"num": "numeric stream or number", "cond": "true/false stream", "any": "any stream", "span": 'time such as "6h"',
@@ -564,14 +566,17 @@ def _streak(ctx: Any, condition: Val) -> Val:
     return Val(np.array(out, dtype=float), "num", None, None, condition.lookback)
 
 
-@fn("hold_for", "condition:cond enter_for:span clear_for:span?=None", "stateful", "True once a condition has lasted long enough.",
-    'hold_for(FILL < 70, "30m")', '"30m" needs readings at 0, 15 and 30 minutes. A missing reading restarts the clock.', "true/false")
-def _hold(ctx: Any, condition: Val, enter_for: Span, clear_for: Span | None) -> Val:
+@fn("hold_for", "condition:cond enter_for:span clear_for:span?=None gaps:text=pause", "stateful", "True once a condition has lasted long enough.",
+    'hold_for(FILL < 70, "30m")', '"30m" needs readings at 0, 15 and 30 minutes. A missing reading pauses the clock. Use gaps="restart" to start over.', "true/false")
+def _hold(ctx: Any, condition: Val, enter_for: Span, clear_for: Span | None, gaps: str = "pause") -> Val:
+    if gaps not in ("pause", "restart"):
+        raise CalcError("Set gaps to pause or restart")
     on, off = enter_for.needed(), clear_for.needed() if clear_for else 1
     state, up, down, out, ups = False, 0, 0, [], []
     for v in condition.full(ctx.n).tolist():
         if v != v:
-            up = down = 0
+            if gaps == "restart":
+                up = down = 0
             out.append(math.nan)
         else:
             up, down = (up + 1, 0) if v == 1 else (0, down + 1)
@@ -603,12 +608,14 @@ def _debounce(ctx: Any, condition: Val, window: Span) -> Val:
                {"kind": "test", "text": f"has held for {window.text}", "off": f"has not held for {window.text}", "x": condition})
 
 
-@fn("hysteresis", "x:num enter:num clear:num direction:text=high enter_for:span?=None clear_for:span?=None initial:text=unknown", "stateful",
+@fn("hysteresis", "x:num enter:num clear:num direction:text=high enter_for:span?=None clear_for:span?=None initial:text=unknown gaps:text=pause", "stateful",
     "Turns on past one limit and off past another, so a value near a limit cannot chatter. Between the limits (the deadband) it keeps its last answer.",
     'hysteresis(DP_DEV, enter=25, clear=20, direction="high", enter_for="30m", clear_for="1h")',
-    'Unknown until a value first passes one of the limits for long enough. Set initial="clear" to start as off. Missing readings restart the timers and never count as recovery.',
+    'Unknown until a value first passes one of the limits for long enough. Set initial="clear" to start as off. Gaps pause both timers. Use gaps="restart" to restart.',
     "true/false")
-def _hysteresis(ctx: Any, x: Val, enter: Val, clear: Val, direction: str, enter_for: Span | None, clear_for: Span | None, initial: str) -> Val:
+def _hysteresis(ctx: Any, x: Val, enter: Val, clear: Val, direction: str, enter_for: Span | None, clear_for: Span | None, initial: str, gaps: str = "pause") -> Val:
+    if gaps not in ("pause","restart"):
+        raise CalcError("Set gaps to pause or restart")
     if direction not in ("high", "low"):
         raise CalcError(f'direction must be "high" or "low", not "{direction}"', None, "", "Syntax")
     if initial not in ("unknown", "clear", "active"):
@@ -623,7 +630,8 @@ def _hysteresis(ctx: Any, x: Val, enter: Val, clear: Val, direction: str, enter_
     out, ups, downs = [], [], []
     for v, e, c in zip(x.full(ctx.n).tolist(), enter.full(ctx.n).tolist(), clear.full(ctx.n).tolist()):
         if v != v or e != e or c != c:
-            up = down = 0
+            if gaps == "restart":
+                up = down = 0
             out.append(math.nan)
         else:
             entering, clearing = (v >= e, v <= c) if high else (v <= e, v >= c)
