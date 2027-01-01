@@ -8,10 +8,13 @@ from copy import deepcopy
 
 import numpy as np
 
+from live.attention import Attention
+
 TRANSITION = np.array([[1, 1, .5], [0, .94, 1], [0, 0, .85]])
 NOISE = np.diag([1, 1.5, .5]) * .05
-OUTPUTS = ("rsi", "rsi_fast", "rsi_slow", "rolling_delta", "resistance_band", "move_size",
-           "kalman_speed", "rarity", "band_rarity", "is_frozen")
+BASE_OUTPUTS = ("rsi", "rsi_fast", "rsi_slow", "rolling_delta", "resistance_band", "move_size",
+                "kalman_speed", "rarity", "band_rarity", "is_frozen")
+OUTPUTS = BASE_OUTPUTS + ("B33",)
 
 
 class Rarity:
@@ -70,7 +73,8 @@ class Mean:
 
 class BetaState:
     """Default Beta settings. Time bars use 15-minute slots. Volume bars use their own bar clock."""
-    def __init__(self):
+    def __init__(self, *, time_bars=True):
+        self.attention = Attention() if time_bars else None
         self.last_close_ts = None
         self.raw_rank, self.band_rank = Rarity(), Rarity()
         self._reset()
@@ -125,7 +129,7 @@ class BetaState:
         if self.last_close_ts is not None and close_ts <= self.last_close_ts:
             return None
         self.last_close_ts = close_ts
-        result = dict.fromkeys(OUTPUTS)
+        result = dict.fromkeys(BASE_OUTPUTS)
         if value is None or not math.isfinite(value):
             value = None
             self.gap += 1
@@ -147,6 +151,8 @@ class BetaState:
             self.last = value
         result["rarity"] = self.raw_rank.step(value)
         result["band_rarity"] = self.band_rank.step(result["resistance_band"])
+        if self.attention is not None:
+            result["B33"] = self.attention.step(value, result["rsi_slow"], result["is_frozen"])
         return result
 
     def save(self):
@@ -158,11 +164,15 @@ class BetaState:
             saved[name] = getattr(self, name).tolist()
         for name in ("raw_rank", "band_rank"):
             saved[name] = list(getattr(self, name).queue)
+        if self.attention is not None:
+            saved["attention"] = self.attention.save()
         return saved
 
     def load(self, saved):
         for k, value in saved.items():
-            if k in ("raw_rank", "band_rank"):
+            if k == "attention":
+                self.attention = Attention(value)
+            elif k in ("raw_rank", "band_rank"):
                 rank = Rarity()
                 rank.queue = deque(value)
                 rank.sorted = sorted(v for v in value if v is not None)
@@ -176,7 +186,7 @@ class BetaState:
         return self
 
 
-def batch_results(values):
+def batch_results(values, *, time_bars=True):
     """Independent audit. Call the Workbench library once per output and history."""
     from types import SimpleNamespace
     from calc.functions import REGISTRY
@@ -195,4 +205,7 @@ def batch_results(values):
                                              "kalman_speed", "rarity", "is_frozen")}
     out["rsi_fast"], out["rsi_slow"] = evaluate("rsi", bars=6), evaluate("rsi", bars=21)
     out["band_rarity"] = evaluate("rarity", out["resistance_band"])
+    if time_bars:
+        from calc.beta_attention import compute_attention
+        out["B33"] = compute_attention(x, out["rsi_slow"], out["is_frozen"])["B33"]
     return out
