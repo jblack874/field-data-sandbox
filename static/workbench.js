@@ -148,7 +148,8 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
 
   const layoutBody = () => ({ axes: S.axes, series: S.series, hiddenAuto: S.hiddenAuto, stateLine: S.stateLine, showRibbon: S.showRibbon, applied: S.applied, calcOn: S.calcOn });
   function useLayout(body) {
-    S.axes = Array.isArray(body.axes) ? body.axes : []; S.series = body.series || {}; S.hiddenAuto = body.hiddenAuto || [];
+    S.axes = Array.isArray(body.axes) ? body.axes : []; S.axes.forEach((a, i) => { a.lane = a.lane || Math.floor(i / PER_LANE) + 1; }); // layouts saved before lanes existed
+    S.series = body.series || {}; S.hiddenAuto = body.hiddenAuto || [];
     S.stateLine = body.stateLine || ""; S.showRibbon = body.showRibbon || {};
     if (Array.isArray(body.applied)) S.applied = body.applied;
     if (typeof body.calcOn === "boolean") S.calcOn = body.calcOn;
