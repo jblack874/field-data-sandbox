@@ -158,10 +158,15 @@ class Store(Reader):
         self.start_ms, self.until_ms, self.quick, self.total = self.db.execute(
             "SELECT start_ms,until_ms,quick,total FROM runtime").fetchone()
 
+        # The first publishable close stays fixed even when replay starts on an older day.
+        self.b33_after = (self.read_state() or {}).get("b33_after", self.start_ms)
         if self.db.execute("""SELECT 1 FROM checkpoint WHERE bar_type='TIME_15M'
                              AND json_type(state_json,'$.attention') IS NULL LIMIT 1""").fetchone():
             with self.transaction():
                 self.begin_tick(self.until_ms)
+                self.b33_after = self.until_ms
+                self.db.execute("UPDATE states SET state_json=json_set(state_json,'$.b33_after',?)",
+                                (self.b33_after,))
                 self._upgrade_attention()
 
     def _upgrade_attention(self):
@@ -252,6 +257,8 @@ class Store(Reader):
             :ts,:rule,:device,:kind,:state,:previous,:value,:why)""", (asdict(e) for e in events))
         self.db.executemany("""INSERT INTO texts VALUES(:ts,:rule,'local_log')""",
                             ({"ts": e.ts, "rule": e.rule} for e in events if e.kind in ("notify", "signal_lost")))
+        if self.b33_after > self.start_ms:
+            state = dict(state, b33_after=self.b33_after)
         self.db.execute("INSERT OR REPLACE INTO states VALUES(1,:state)", {"state": encode(state)})
         self.db.execute("UPDATE runtime SET until_ms=:end, total=:total", {"end": end, "total": total})
         if end % DAY == 0:

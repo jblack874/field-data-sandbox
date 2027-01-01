@@ -119,6 +119,10 @@ def test_legacy_checkpoint_rebuilds_from_bars_without_historical_events(tmp_path
     with Worker(path) as worker:
         assert worker.store.writes() == 0
         assert worker.store.attention(STREAM)["active"]
+        # A correction before the upgrade cannot move the first event into the past.
+        old = rows[CUT - 96]
+        worker.ingest([replace(old, value=old.value + .01)])
+        assert transitions(worker.store) == [(MIDNIGHT + FIFTEEN, "enter")]
 
 
 def test_attention_obeys_end_of_bar_quality_and_pauses_during_gap(tmp_path):

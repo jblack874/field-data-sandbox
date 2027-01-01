@@ -113,7 +113,7 @@ class Worker:
                 finished.append(bar)
                 outputs[bar.bar_id] = result
                 dirty[key] = bar.close_ts
-                if "B33" in result:
+                if "B33" in result and bar.close_ts > self.store.b33_after:
                     events.extend(self.rules.close_attention(bar, result["B33"]))
 
         for now, group in groupby(rows, key=lambda r: r.ts):
