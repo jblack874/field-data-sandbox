@@ -43,7 +43,8 @@ class Worker:
         self.until_ms, self.total = until, total
         self.rules = Rules(self.quick)
         self.volume = {}
-        self.beta = {k: BetaState().load(v) for k, v in self.store.checkpoints()}
+        self.beta = {k: BetaState(time_bars=k[1] == "TIME_15M").load(v)
+                     for k, v in self.store.checkpoints()}
         state = self.store.read_state()
         if state:
             self.rules.load(state["rules"])
@@ -98,12 +99,30 @@ class Worker:
 
     def _apply(self, rows, end, stats, *, replay=False):
         derived, events, minutes, finished = [], [], [], []
+        outputs, dirty = {}, {}
+
+        def publish(bars):
+            for bar in bars:
+                key = bar.stream, bar.bar_type
+                if key not in self.beta:
+                    self.beta[key] = BetaState(time_bars=bar.bar_type == "TIME_15M")
+                # A single meter sample may close several ordered quantity bars.
+                result = self.beta[key].step(bar.sequence or bar.close_ts, bar.close)
+                if result is None:
+                    continue
+                finished.append(bar)
+                outputs[bar.bar_id] = result
+                dirty[key] = bar.close_ts
+                if "B33" in result and bar.close_ts > self.store.b33_after:
+                    events.extend(self.rules.close_attention(bar, result["B33"]))
+
         for now, group in groupby(rows, key=lambda r: r.ts):
+            # A reading on the boundary belongs to the next bar, including its quality.
+            publish(self.bars.advance(now))
             batch = list(group)
             calculated, changes = self.rules.step(now, batch)
             derived.extend(calculated)
             events.extend(changes)
-            finished.extend(self.bars.advance(now))
             minutes.extend(self.minutes.advance(now))
             for r in batch:
                 spec = STREAMS[r.stream]
@@ -113,19 +132,9 @@ class Worker:
                 if spec.tag == "Q":
                     if r.stream not in self.volume:
                         self.volume[r.stream] = VolumeBars(interval_s=spec.interval_s)
-                    finished.extend(self.volume[r.stream].step(r))
-        finished.extend(self.bars.advance(end))
+                    publish(self.volume[r.stream].step(r))
+        publish(self.bars.advance(end))
         minutes.extend(self.minutes.advance(end))
-        outputs, dirty = {}, {}
-        for bar in finished:
-            key = bar.stream, bar.bar_type
-            if key not in self.beta:
-                self.beta[key] = BetaState()
-            # Several quantities may pass in the same meter sample. Sequence orders those bars.
-            result = self.beta[key].step(bar.sequence or bar.close_ts, bar.close)
-            if result is not None:
-                outputs[bar.bar_id] = result
-                dirty[key] = bar.close_ts
 
         checkpoints = ({"stream": k[0], "bar_type": k[1], "last_close_ts": ts,
                         "state_json": encode(self.beta[k].save())} for k, ts in dirty.items())
