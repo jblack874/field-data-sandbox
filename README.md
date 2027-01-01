@@ -11,10 +11,10 @@ All data is synthetic. This project is not affiliated with or connected to zdSCA
 | | |
 |---|---:|
 | Devices: 25 sales meters, 25 rodlift controllers, 3 compressors | 53 |
-| Data streams, plus 14 test streams with known shapes | 508 |
-| Functions in the calculation language | 95 |
-| Ready-made formulas: Default 200, Beta 32 | 232 |
-| Automatic checks | 764 |
+| Data streams, plus 17 test streams with known shapes | 508 |
+| Functions in the calculation language | 99 |
+| Ready-made formulas: Default 200, Beta 37 | 237 |
+| Automatic checks | 801 |
 
 **Jump to:** [Where it stands](#where-it-stands-1-january-2027) · [Run it](#run-it-windows) · [Default and Beta libraries](#two-formula-libraries) · [What's next](#whats-next) · [Workbench guide](docs/WORKBENCH.md) · [Status](#status) · [Back up and restore](#back-up-and-restore)
 
@@ -38,7 +38,7 @@ Last tested version: commit `6802b6e`. It passed 764 tests on Python 3.14 and 24
 | | Default | Beta |
 |---|---|---|
 | What it holds | 200 engineering formulas: pressure, flow, compression, rod lift, statistics, data quality | Momentum formulas: how hard a stream is moving, and how unusual that is for that one asset |
-| State | **Works.** Press **ƒ** on any stream in the Workbench | **Works on synthetic data.** Same **ƒ** menu, **Beta** tab. 32 formulas, B18 is held open |
+| State | **Works.** Press **ƒ** on any stream in the Workbench | **Works on synthetic data.** Same **ƒ** menu, **Beta** tab. 37 formulas, B18 is held open |
 | Rule | Changes only after review | Formulas get tested here first, and move to Default one at a time |
 
 ### First Beta formulas
@@ -58,10 +58,27 @@ Last tested version: commit `6802b6e`. It passed 764 tests on Python 3.14 and 24
 | B31 | Distance | How far a stream sits from its own 7-day normal |
 | B32 | Rolling Delta 14/96 | The rolling delta at its best tested setting, kept to compare |
 | B33 | Attention Alarm | The rule in use: Distance or Slow RSI well past the usual range for this asset, with a live sensor |
+| B34, B35 | Pseudo-RSI, Room to Rise | A 0 to 100 position that gets harder to move near its ends, and how much room is left |
+| B36, B37 | Partial Derivative, How Much Is Explained | How far one stream moves for each unit another moves, and whether that link is strong enough to trust |
+| B38 | Leftover | The part of a stream's move that the other stream does not explain |
 
-Each one opens in the same tooltip as the Default formulas and draws on a synthetic stream straight away. The tooltip shows what high and low mean, when it misleads, and a code card with the formula, standalone Python, the endpoint call and the SQL. B12 to B33 are listed in the menu. Formulas that rank against 30 days of history stay blank on the 7-day sample.
+Each one opens in the same tooltip as the Default formulas and draws on a synthetic stream straight away. The tooltip shows what high and low mean, when it misleads, and a code card with the formula, standalone Python, the endpoint call and the SQL. B12 to B38 are listed in the library. Formulas that rank against 30 days of history stay blank on the 7-day sample.
 
 **They say "unusual", not "wrong".** They have been tested on synthetic data and on daily stock prices. They have not been tested on real field data, and no detection accuracy is claimed.
+
+## Calculated streams
+
+Save any result under a name and it becomes a stream. Other formulas, the builder and other calculated streams can all run on it, as many layers deep as you like, up to 12.
+
+```python
+# saved as TP_LEFTOVER
+output("Leftover", leftover(TP, CP, given=Q))
+
+# saved as LEFTOVER_RSI, and it runs on the stream above
+output("Pseudo-RSI", pseudo_rsi(TP_LEFTOVER, 14))
+```
+
+Only the code is stored, so a stream follows the well on screen, and changing one changes everything built on it. A stream cannot use its own result, and one that others depend on cannot be deleted. The server side works. The button and the group in the streams list come next.
 
 ## What's next
 
@@ -145,7 +162,7 @@ Tests: `.venv\Scripts\python -m pytest`
 | `static/page-*.js` | Streams list, formula menu, builder, tooltips and live mode. See [docs/FRONTEND.md](docs/FRONTEND.md) |
 | `userdata/` | `workbench.db` holds your saved formulas, calculations and layouts. The other files are rebuilt when missing |
 | `config/devices.json` | 53 devices and their RTU clock offsets |
-| `config/tags.json`, `config/testbench.json` | 30 tags: 22 numeric, 8 status or alarm. Then the 14 test streams |
+| `config/tags.json`, `config/testbench.json` | 30 tags: 22 numeric, 8 status or alarm. Then the 17 test streams |
 | `data/` | One CSV per device |
 | `answer_key/` | Fault labels, never served |
 | `client_example.py` | Smallest working API pull |

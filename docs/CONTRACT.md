@@ -76,6 +76,19 @@ Reconnecting with a `Last-Event-ID` header resumes after that reading. Browsers'
 
 **8. Test tags.** A device of type `TST`, number 90001, shown in every well's list under **Beta test bench**. Its tags are named `BT_…` and work everywhere a field tag works: `/series`, formulas, tables and the live feed. `GET /testbench` returns each tag's name, its shape in words, and the times its events start and end. These are public on purpose. They have nothing to do with `answer_key/`.
 
+**9. Calculated streams.** A saved result that behaves like a measured stream.
+
+| Call | Does |
+|---|---|
+| `GET /streams` | `{streams: [...]}`, built-in ones first (`DP`, `LOADSPAN`, `RATIO`, `QBASE`) |
+| `POST /streams` `{name, source, params, title, description, well}` | Saves it and returns the entry (201). The first `output(...)` in `source` is the stream |
+| `PUT /streams/{name}` | Same body, same name. Everything built on it follows |
+| `DELETE /streams/{name}` | 409 with the users named when something depends on it |
+
+`GET /workbench` lists them in `tags` with `type: "CALC"` and `group: "Calculated"`, plus `built_in`, `source`, `params`, `uses` (other calculated streams) and `inputs` (the measured streams underneath). Their names work in `/series`, `/apply`, `/calculations/preview` and every formula. Names are 2 to 40 letters, digits or underscores. Errors: 409 when the name is in use, 422 with the usual `{message, hint, line}` when the code does not run or uses its own result.
+
+**10. Formulas on two streams.** When `choices` holds `X` and `Y` and `inputs` is empty, the formula needs a second stream. Set the lines that start `X =` and `Y =` in `code`, then call `/calculations/preview`. `/apply` stays for one stream. `partial`, `explained` and `leftover` also take a third stream as `given=`.
+
 ### If the other half is not there yet
 
 The page must work against today's `main`. A missing field hides that one detail. A 404 falls back: apply a formula by replacing the `X = TP` line in its `code` and calling `preview`; live mode uses the existing replay.
@@ -84,7 +97,7 @@ The page must work against today's `main`. A missing field hides that one detail
 
 - A gap exactly at the brief limit is NO_SIGNAL. For the default, that is the third missing 15-minute slot. The timer gap policy defaults to pause. Select `gaps="restart"` for the older behavior.
 - GET /sandbox/workbench includes 14 more tags. They share TST device 90001. Keep the bench group separate in the selector. Do not hard-code the number of rows.
-- B18 remains unassigned for Joe. The two multi-stream entries B28 and B29 open in preview using the shipped code, alongside 30 single-stream Beta entries. A blank rank during warm-up is expected.
+- B18 remains unassigned for Joe. The multi-stream entries B28, B29 and B36 to B38 open in preview using the shipped code, alongside 32 single-stream Beta entries. A blank rank during warm-up is expected.
 - GET /sandbox/stream keeps the original historical replay by default. With `mode=worker`, it reads live observations from the local worker. The hello event gives a base clock of 1,000 ms. A name absent from an event is not due at that instant. A key with explicit null was due and has no reading. The Last-Event-ID is an exclusive cursor. Without it, a new worker connection starts with the most recent ten seconds. The worker supplies the clock, so speed applies only to replay.
 - Health reports the local Worker, API, SQLite and Replay. Redpanda and Redis remain drafts. The live store is distinct from the loaded history. Catalog queries and attention refer to history.
 - GET /sandbox/queries wraps its list in queries. POST /sandbox/queries/{name} accepts named values directly or wrapped in params, and returns name, rows and count. GET /sandbox/attention returns assets and count.

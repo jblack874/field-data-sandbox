@@ -242,7 +242,7 @@ def load(db: sqlite3.Connection, field: Field, only: set[str] | None = None) -> 
     return counts
 
 
-EXTRA = [f"B{i}" for i in range(12, 34) if i != 18]
+EXTRA = [f"B{i}" for i in range(12, 39) if i != 18]
 
 
 def write_extra(db,tag,opens,extra):

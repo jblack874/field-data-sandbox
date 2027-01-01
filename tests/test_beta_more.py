@@ -65,7 +65,7 @@ def test_more_cards(examples, key):
     item, card = NEW[key], NEW[key]["code_card"]
     assert card["formula_id"] == key
     assert all(item["tip"][field] for field in ("high", "low", "history", "misleads"))
-    assert item["one_stream"] == (key not in ("B28", "B29"))
+    assert item["one_stream"] == (key not in ("B28", "B29", "B36", "B37", "B38"))
     assert len(card["python"].splitlines()) < 45
     result, = evaluate(app.field, item["code"], 3).outputs.values()
     sandbox, = evaluate(app.field, card["sandbox"], 3).outputs.values()

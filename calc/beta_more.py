@@ -285,7 +285,9 @@ def compute_extra(streams, stream, base=None, well_rarity=None):
            "B21": down, "B22": up, "B23": windows["slope"], "B24": windows["trend"],
            "B25": windows["bollinger"], "B26": _extreme(x), "B27": scale / _unit(x, 672), "B30": np.log10(rare)}
     from calc.beta_attention import compute_attention
+    from calc.partials import compute_partials
     out |= compute_attention(x, base.get("rsi_slow"), base.get("is_frozen"))
+    out |= compute_partials(x, finite(np.asarray(streams["CP"], dtype=float)) if stream == "TP" and "CP" in streams else None)
     if stream == "TP":
         if "CP" in streams:
             out["B28"] = delta - _indicator("delta", finite(np.asarray(streams["CP"], dtype=float)))
