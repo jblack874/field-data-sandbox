@@ -35,7 +35,7 @@ Last tested version: `main` after pull requests #12, #14 and #15. It passed 831 
 - **Add to code** on Finance writes `X = TP`. Change `TP` to a ticker.
 - Limits in standard deviations learn a lasting change as the new normal. A 15 psi drop that never comes back stays flagged for about a day.
 - The Attention Alarm misses faults on streams that swing with the time of day, such as coolant temperature.
-- The 25 synthetic wells were generated one stream at a time, so partial derivatives between their streams read as noise. Use `BT_SLUG_TP`, `BT_SLUG_CP` and `BT_SLUG_Q`, or the stocks.
+- The default wells were generated one stream at a time. Use the [linked wells](#linked-wells) to check partial derivatives against known slopes across all 25 wells.
 
 **Next, in order:** real cases on wells and stocks, formula results on live readings, tune the alerts in standard deviations per stream, a 24-hour live run, then decide on paid hosting.
 
@@ -125,6 +125,38 @@ The data comes from Yahoo through yfinance and is for personal use. Nothing here
 5. To check everything, leave it running and run `.venv\Scripts\python.exe smoke_test.py` in a second window, with the same `--port`.
 
 The first run writes 7 days of clean sample data. API docs are at `/docs`.
+
+## Linked wells
+
+For a separate 90-day history, run these commands from the project folder in PowerShell. Port 8002 leaves 8001 free for the regular Beta.
+
+```powershell
+.\.venv\Scripts\python.exe gen_linked.py
+.\.venv\Scripts\python.exe -X utf8 start_beta.py --linked --port 8002
+```
+
+Open http://127.0.0.1:8002/workbench once **Ready** appears. The first build can take several minutes and uses about 2 GB for SQLite. The generator writes 53 CSVs in `data_linked/`, each with 8,640 quarter-hour readings from June 1 through August 29, 2026. Linked mode keeps history (`beta.db`), live checkpoints and saved work in `userdata_linked/`. The live simulator still generates its own feed. Omit `--linked` to use the usual folders. To regenerate, stop the linked server, run `gen_linked.py --replace` and restart it.
+
+**Try the open fault.** Select well 3, show the full history and run this in Code. Zoom to July 17 at 20:00 through July 18 at 08:00 (Central). Tubing pressure drops by 8.5 psi for those 48 readings but stays within the previous week's middle 90% of readings. Compare the two Distance lines at a magnitude of 3.
+
+```python
+output("Casing slope", partial(TP, CP, given=Q))
+output("Explained percent", explained(TP, CP, given=Q))
+output("Raw Distance", distance(TP, "7d"))
+output("Leftover Distance", distance(leftover(TP, CP, given=Q), "7d"))
+```
+
+**Check the slopes.** [The open model](config/linked_wells.json) gives the seed, fault, coefficients and share of hourly changes each pair should explain. A zero `slug_hours` means steady. Other values give the approximate slug period. Each output has its own noise.
+
+| Output | First driver | Second driver |
+|---|---|---|
+| Tubing pressure (psi) | Casing pressure (psi) | Flow (MCF/day) |
+| Motor current (A) | Peak rod load (lbf) | Pump speed (strokes/min) |
+| Discharge temperature (°F) | Compression ratio `(DIS + 14.7) / (SUC + 14.7)` | Daily sine wave peaking at 15:00 |
+
+The three compressors serve wells 1–8, 9–17 and 18–25. Each coefficient is in output units per driver unit. Let `phase = 2π × (elapsed_days + phase_days) / drift_days`. Multiply the first coefficient by `1 + drift_fraction × sin(phase)` and the second by `1 + drift_fraction × cos(phase)`. The default drift is ±3.5% over 72 days.
+
+Run `python -m pytest -q -s tests/test_linked_wells.py` to score a fresh temporary set. It compares each rolling seven-day partial on hourly changes to that bar's slope, then takes the median absolute percentage error after warm-up. At least 20 wells must be within 10% on all four well coefficients. The test also checks the shared compressors and the fault.
 
 ## Make 90 days of data with hidden faults
 1. Run `.venv\Scripts\python gen_data.py`. It writes `data/` and `answer_key/`.

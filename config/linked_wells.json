@@ -1,0 +1,38 @@
+{
+  "seed": 20270101,
+  "drift_fraction": 0.035,
+  "drift_days": 72,
+  "fault": {"well": 3, "start": "2026-07-17 20:00:00", "hours": 12, "tp_offset_psi": -8.5},
+  "wells": [
+    {"well": 1, "slug_hours": 0, "phase_days": 24, "tp_per_cp": 0.813, "tp_per_q": -0.244, "amps_per_peak": 0.00309, "amps_per_spm": 5.09, "tp_share": 0.82, "amps_share": 0.71},
+    {"well": 2, "slug_hours": 10, "phase_days": 17, "tp_per_cp": 0.832, "tp_per_q": -0.22, "amps_per_peak": 0.00273, "amps_per_spm": 5.81, "tp_share": 0.79, "amps_share": 0.8},
+    {"well": 3, "slug_hours": 22, "phase_days": 28, "tp_per_cp": 0.95, "tp_per_q": -0.135, "amps_per_peak": 0.00318, "amps_per_spm": 4.97, "tp_share": 0.84, "amps_share": 0.77},
+    {"well": 4, "slug_hours": 0, "phase_days": 37, "tp_per_cp": 0.712, "tp_per_q": -0.225, "amps_per_peak": 0.00214, "amps_per_spm": 5.96, "tp_share": 0.81, "amps_share": 0.7},
+    {"well": 5, "slug_hours": 0, "phase_days": 46, "tp_per_cp": 0.823, "tp_per_q": -0.195, "amps_per_peak": 0.00271, "amps_per_spm": 4.43, "tp_share": 0.71, "amps_share": 0.69},
+    {"well": 6, "slug_hours": 9, "phase_days": 57, "tp_per_cp": 1.053, "tp_per_q": -0.155, "amps_per_peak": 0.00245, "amps_per_spm": 5.52, "tp_share": 0.78, "amps_share": 0.7},
+    {"well": 7, "slug_hours": 14, "phase_days": 56, "tp_per_cp": 0.985, "tp_per_q": -0.155, "amps_per_peak": 0.00254, "amps_per_spm": 4.59, "tp_share": 0.71, "amps_share": 0.67},
+    {"well": 8, "slug_hours": 0, "phase_days": 42, "tp_per_cp": 0.873, "tp_per_q": -0.188, "amps_per_peak": 0.00212, "amps_per_spm": 4.64, "tp_share": 0.76, "amps_share": 0.78},
+    {"well": 9, "slug_hours": 16, "phase_days": 27, "tp_per_cp": 0.887, "tp_per_q": -0.177, "amps_per_peak": 0.00213, "amps_per_spm": 4.43, "tp_share": 0.76, "amps_share": 0.7},
+    {"well": 10, "slug_hours": 0, "phase_days": 51, "tp_per_cp": 0.714, "tp_per_q": -0.154, "amps_per_peak": 0.00305, "amps_per_spm": 5.97, "tp_share": 0.8, "amps_share": 0.69},
+    {"well": 11, "slug_hours": 0, "phase_days": 42, "tp_per_cp": 0.951, "tp_per_q": -0.235, "amps_per_peak": 0.00255, "amps_per_spm": 5.68, "tp_share": 0.71, "amps_share": 0.75},
+    {"well": 12, "slug_hours": 8, "phase_days": 38, "tp_per_cp": 1.004, "tp_per_q": -0.241, "amps_per_peak": 0.00237, "amps_per_spm": 5.19, "tp_share": 0.8, "amps_share": 0.77},
+    {"well": 13, "slug_hours": 0, "phase_days": 26, "tp_per_cp": 0.982, "tp_per_q": -0.158, "amps_per_peak": 0.00284, "amps_per_spm": 5.38, "tp_share": 0.82, "amps_share": 0.71},
+    {"well": 14, "slug_hours": 0, "phase_days": 24, "tp_per_cp": 1.022, "tp_per_q": -0.181, "amps_per_peak": 0.00312, "amps_per_spm": 5.08, "tp_share": 0.82, "amps_share": 0.78},
+    {"well": 15, "slug_hours": 13, "phase_days": 46, "tp_per_cp": 0.72, "tp_per_q": -0.202, "amps_per_peak": 0.00234, "amps_per_spm": 4.81, "tp_share": 0.76, "amps_share": 0.71},
+    {"well": 16, "slug_hours": 18, "phase_days": 15, "tp_per_cp": 0.893, "tp_per_q": -0.209, "amps_per_peak": 0.00264, "amps_per_spm": 4.62, "tp_share": 0.75, "amps_share": 0.78},
+    {"well": 17, "slug_hours": 0, "phase_days": 52, "tp_per_cp": 1.059, "tp_per_q": -0.207, "amps_per_peak": 0.00288, "amps_per_spm": 5.39, "tp_share": 0.76, "amps_share": 0.82},
+    {"well": 18, "slug_hours": 0, "phase_days": 57, "tp_per_cp": 0.79, "tp_per_q": -0.184, "amps_per_peak": 0.0023, "amps_per_spm": 5.68, "tp_share": 0.72, "amps_share": 0.69},
+    {"well": 19, "slug_hours": 11, "phase_days": 33, "tp_per_cp": 0.93, "tp_per_q": -0.167, "amps_per_peak": 0.0029, "amps_per_spm": 5.81, "tp_share": 0.71, "amps_share": 0.75},
+    {"well": 20, "slug_hours": 0, "phase_days": 38, "tp_per_cp": 0.947, "tp_per_q": -0.17, "amps_per_peak": 0.00254, "amps_per_spm": 6.08, "tp_share": 0.82, "amps_share": 0.71},
+    {"well": 21, "slug_hours": 0, "phase_days": 16, "tp_per_cp": 1.006, "tp_per_q": -0.208, "amps_per_peak": 0.00301, "amps_per_spm": 5.96, "tp_share": 0.74, "amps_share": 0.76},
+    {"well": 22, "slug_hours": 12, "phase_days": 19, "tp_per_cp": 0.839, "tp_per_q": -0.197, "amps_per_peak": 0.00304, "amps_per_spm": 4.58, "tp_share": 0.76, "amps_share": 0.74},
+    {"well": 23, "slug_hours": 0, "phase_days": 30, "tp_per_cp": 0.758, "tp_per_q": -0.195, "amps_per_peak": 0.00218, "amps_per_spm": 5.29, "tp_share": 0.82, "amps_share": 0.79},
+    {"well": 24, "slug_hours": 15, "phase_days": 3, "tp_per_cp": 0.916, "tp_per_q": -0.245, "amps_per_peak": 0.003, "amps_per_spm": 5.36, "tp_share": 0.8, "amps_share": 0.76},
+    {"well": 25, "slug_hours": 0, "phase_days": 26, "tp_per_cp": 0.987, "tp_per_q": -0.181, "amps_per_peak": 0.0025, "amps_per_spm": 4.71, "tp_share": 0.81, "amps_share": 0.7}
+  ],
+  "compressors": [
+    {"device": 30001, "phase_days": 12, "dt_per_ratio": 10.5, "dt_per_day_wave": 6.5, "dt_share": 0.74},
+    {"device": 30002, "phase_days": 35, "dt_per_ratio": 11.9, "dt_per_day_wave": 7.3, "dt_share": 0.8},
+    {"device": 30003, "phase_days": 4, "dt_per_ratio": 12.4, "dt_per_day_wave": 7.9, "dt_share": 0.69}
+  ]
+}

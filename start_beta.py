@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 from contextlib import contextmanager
 import importlib.util
 import json
@@ -52,11 +53,55 @@ def ensure_sample():
 def prepare():
     ensure_sample()
     import app
+    return _load_history(app, ROOT/"data")
+
+
+@contextmanager
+def history(linked=False):
+    """Select one history for the entire launch, including cached queries and replay."""
+    if not linked:
+        yield prepare()
+        return
+
+    import app
+    data, state = ROOT/"data_linked", ROOT/"userdata_linked"
+    for path in (data, state):
+        if path.resolve() != path:
+            raise RuntimeError(f"Replace the link or junction at {path.name} with a separate folder.")
+    if state.is_dir() and any(p.resolve() != p for p in state.iterdir()):
+        raise RuntimeError("Remove links from userdata_linked before starting linked history.")
+    for device in app.DEVICES:
+        path = data / f"{device['id']}.csv"
+        if path.resolve() != path or not path.is_file():
+            raise RuntimeError(f"Missing or linked {path}. Run python gen_linked.py first.")
+        header = ["dateTime", *app.FIELDS[device["typeCode"]]]
+        with path.open(encoding="utf-8", newline="") as fh:
+            rows = csv.reader(fh)
+            if next(rows, None) != header or len(next(rows, [])) != len(header):
+                raise RuntimeError(f"Invalid or empty linked history file {path}.")
+
+    # app.channel and the Workbench storage factory resolve these paths at call time.
+    original = app.DATA, app.USERDATA, app.RESULTS
+    previous_live = os.environ.get("BETA_LIVE_DB")
+    try:
+        app.DATA, app.USERDATA, app.RESULTS = data, state, state/"results"
+        os.environ["BETA_LIVE_DB"] = str(state/"live.db")
+        print("Serving linked history from data_linked.", flush=True)
+        yield _load_history(app, data)
+    finally:
+        app.DATA, app.USERDATA, app.RESULTS = original
+        if previous_live is None:
+            os.environ.pop("BETA_LIVE_DB", None)
+        else:
+            os.environ["BETA_LIVE_DB"] = previous_live
+
+
+def _load_history(app, data):
     from db.load import connect,load
     app.USERDATA.mkdir(parents=True,exist_ok=True)
     path=app.USERDATA/"beta.db"
     stamp=app.USERDATA/"beta-source.json"
-    inputs=sorted((ROOT/"data").glob("*.csv"))
+    inputs=sorted(data.glob("*.csv"))
     inputs+=[ROOT/"config"/name for name in ("testbench.json","devices.json","tags.json")]
     inputs+=sorted((ROOT/"calc").glob("*.py"))+sorted((ROOT/"db").glob("*.py"))
     signature={p.relative_to(ROOT).as_posix():[p.stat().st_size,p.stat().st_mtime_ns] for p in inputs}
@@ -72,7 +117,7 @@ def prepare():
         if ready and ready[0] and stamp.exists() and stamp.read_text(encoding="utf-8")==json.dumps(signature):
             print("Using the existing Beta history.",flush=True)
             return app
-    print("Building userdata/beta.db. Leave this window open.",flush=True)
+    print(f"Building {app.USERDATA.name}/beta.db. Leave this window open.",flush=True)
     db=connect(path)
     try:
         counts=load(db,app.field)
@@ -138,10 +183,11 @@ def ready(base):
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--port",type=int,default=8001)
+    ap.add_argument("--linked", action="store_true",
+                    help="Serve data_linked/ with its own userdata_linked/ databases.")
     args=ap.parse_args()
     check()
-    with reserve(args.port) as sock:
-        module=prepare()
+    with reserve(args.port) as sock, history(args.linked) as module:
         from live.worker import Worker
         path=module.USERDATA/"live.db"
         os.environ["BETA_LIVE_DB"]=str(path)
