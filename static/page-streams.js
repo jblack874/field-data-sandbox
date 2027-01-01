@@ -125,9 +125,17 @@
     if (S.rawWell !== well) { S.raw = {}; S.rawWell = well; }
     Object.assign(S.raw, got.series);
   }
+  /** On Finance the library's X = TP becomes the stock that is switched on, or the first one. Y becomes the next.
+      Stocks switched on by hand come before ones a calculation put on the chart. */
+  function onPrices(code) {
+    if (!finance()) return code;
+    const all = S.ref.tags.filter((t) => t.type === "STK").map((t) => t.names[0]), on = Object.keys(S.series).map((k) => k.slice(4)).filter((n) => all.includes(n) && isOn(n));
+    const [x, y] = [...new Set([...on.filter((n) => !S.series[key(n)].auto), ...on, ...all])];
+    return code.replace(/^X\s*=.*$/m, `X = ${x}  # change ${x} to any stock`).replace(/^Y\s*=.*$/m, `Y = ${y}  # change ${y} to any stock`);
+  }
   /** The library's code for the code panel, with the starting limits written in. The library itself is not changed. */
   async function startCode(f) {
-    if (!FROM_NORMAL[f.id]) return f.code;
+    f = { ...f, code: onPrices(f.code) }; if (!FROM_NORMAL[f.id]) return f.code;
     const stream = (f.code.match(/^X\s*=\s*(\w+)/m) || [])[1] || WB.home(), need = FROM_NORMAL[f.id].change ? ["TP", "CP"] : [stream];
     await haveReadings(need); return withStart(f.code, f, stream);
   }
@@ -409,7 +417,7 @@
   /** Brings a stream's row into view, and puts the keyboard on its formula button. */
   const showStream = (name) => { if (view.q) { view.q = ""; $("streams").querySelector(".streams-head input[type=search]").value = ""; } S.streamsOpen = true; render(true); const el = $("streams-list").querySelector(`[data-focus="f:${CSS.escape(name)}"]`); if (el) { el.closest(".stream").scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); } };
   hooks.enter.push(() => {
-    keepKnown();
+    keepKnown(); signature = ""; Object.assign(view, { q: "", onlyOn: false }); // the list is rebuilt below, so it must fill again after a second sign-in
     fill($("streams"), h("div", { cls: "seg mode-switch", id: "mode-switch", role: "group", "aria-label": "Kind of stream" }), h("div", { cls: "streams-head" }, h("input", { type: "search", placeholder: "Search streams", "aria-label": "Search streams", oninput: (e) => { view.q = e.target.value; render(); } }),
       h("label", { cls: "inline" }, h("input", { type: "checkbox", id: "chk-only-on", onchange: (e) => { view.onlyOn = e.target.checked; render(); } }), " Only what's on")), h("div", { id: "streams-list", cls: "streams-list" }));
     S.page.showMode();
