@@ -1,6 +1,9 @@
 .venv/
 .env
 data/
+data_linked/
+.linked-*/
+userdata_linked/
 store/
 results/
 userdata/
