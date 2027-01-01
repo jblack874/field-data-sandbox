@@ -151,7 +151,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   // ------------------------------------------------------------------ sign-in and saved browser state
 
   function signedOut(text) {
-    S.token = null; sessionStorage.removeItem("fds-session"); stopReplay(); fire("signedOut");
+    S.token = null; switches += 1; goBack(); sessionStorage.removeItem("fds-session"); stopReplay(); fire("signedOut");
     $("app").hidden = true; $("auth").hidden = false; $("learn-wrap").hidden = $("panel-buttons").hidden = true; $("btn-signout").hidden = true; $("well-label").hidden = $("interval").hidden = true;
     banner(text, true);
   }
@@ -172,6 +172,9 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
   }
   function recall() {
     let old; try { old = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
+    // Before 2 January 2027 an interrupted switch could leave Pressure watch under Finance, where it can only fail. Code that was saved or edited stays as it is.
+    const f = old.finance, same = (a, b) => JSON.stringify(a || {}) === JSON.stringify(b || {});
+    if (f && f.source && !f.calc && (f.source === STARTER || isOldStarter(f.source)) && (same(f.params) || same(f.params, old.params))) Object.assign(f, { source: "", params: {}, savedSource: "", name: f.name === "Pressure watch" ? "" : f.name });
     if (old.source && !old.calc && isOldStarter(old.source)) old.source = STARTER;
     return old;
   }
@@ -199,7 +202,13 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
 
   async function run() {
     const turn = ++S.run;
-    if (S.page.noPrices()) return;
+    try { await work(turn); } catch (e) {
+      if (!leaving || turn !== S.run) throw e;
+      const mode = S.mode; goBack(); throw cannotOpen(mode, e);
+    }
+  }
+  async function work(turn) {
+    if (S.page.noPrices()) { leaving = null; return; }
     const body = codeBody();
     const result = await api("/sandbox/calculations/preview", { method: "POST", body });
     if (turn !== S.run) return;
@@ -219,7 +228,7 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
     if (turn !== S.run) return;
     if (S.cut !== null) S.cut = Math.min(S.cut, S.result.count);
     if (!S.view) setRange(ranges()[S.page.view] ? S.page.view : finance() ? "3 months" : "7d", false);
-    renderParams(); draw(); renderLeft(); remember(); fire("ran");
+    leaving = null; renderParams(); draw(); renderLeft(); remember(); fire("ran");
   }
   /** What the code in the editor publishes, or nothing when its switch is off. */
   const calcView = () => (S.calcOn ? S.result : { ...S.result, outputs: [], states: [], overlays: [], alarms: [] });
@@ -1009,36 +1018,77 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
 
   /** The streams and bar times of the side being looked at. */
   async function useRef() {
-    if (finance()) { const market = await api(`/sandbox/market?interval=${S.well}`); S.bars = market.bars; S.ref = { tags: market.tags, derived: {}, limits: S.opsRef.limits, market, wells: ["hourly", "daily"].map((w) => ({ well: w, name: w, devices: { STK: "market" } })) }; } else { S.bars = null; S.ref = S.opsRef; }
+    const mode = S.mode, well = S.well, market = finance() ? await marketOf(well) : null;
+    if (mode === S.mode && well === S.well) applyRef(market); // otherwise the page has moved on since
+  }
+  const marketOf = (interval) => api(`/sandbox/market?interval=${interval}`);
+  function applyRef(market) {
+    if (market) { S.bars = market.bars; S.ref = { tags: market.tags, derived: {}, limits: S.opsRef.limits, market, wells: ["hourly", "daily"].map((w) => ({ well: w, name: w, devices: { STK: "market" } })) }; } else { S.bars = null; S.ref = S.opsRef; }
     for (const n of Object.keys(S.tagByName)) delete S.tagByName[n];
     for (const t of S.ref.tags) for (const n of t.names) S.tagByName[n] = t;
   }
   async function reloadTags() { if (!finance()) S.opsRef = await api("/sandbox/workbench"); await useRef(); fillBuilder(); }
-  /** Bring back one side exactly as it was left. */
-  async function useMode() {
-    const old = S.saved[S.mode] || {}, allowed = finance() ? ["hourly", "daily"] : S.opsRef.wells.map((w) => w.well);
-    clearTimeout(timer); S.well = allowed.includes(old.well) ? old.well : allowed[0]; await useRef();
+  /** Everything one side needs from the server, fetched before the page changes at all. With strict, a saved calculation that cannot be checked is a failure. */
+  async function loadSide(mode, opsRef, strict) {
+    const old = S.saved[mode] || {}, allowed = mode === "finance" ? ["hourly", "daily"] : opsRef.wells.map((w) => w.well), well = allowed.includes(old.well) ? old.well : allowed[0];
+    const market = mode === "finance" ? await marketOf(well) : null;
+    const live = old.calc ? await api(`/sandbox/calculations/${old.calc.id}`).catch((e) => { if (e.name === "AbortError" || (strict && e.status !== 404)) throw e; return null; }) : null;
+    return { mode, well, market, live };
+  }
+  /** Bring back one side exactly as it was left. Nothing here waits, so it cannot stop half way. */
+  function applySide({ mode, well, market, live }) {
+    const old = S.saved[mode] || {}; S.mode = mode; S.well = well; applyRef(market);
     Object.assign(S, { raw: {}, rawWell: null, result: null, signals: null, view: null, why: null, fleet: null, compare: null, cut: null, params: old.params || {}, calc: old.calc || null, savedSource: old.savedSource ?? "", applied: [], calcOn: true });
     useLayout(structuredClone(old.layout || {})); S.calcOn = old.calcOn !== false; S.page.view = old.view; fire("recall", old);
-    if (S.calc) { const live = await api(`/sandbox/calculations/${S.calc.id}`).catch((e) => { if (e.name === "AbortError") throw e; return null; }); if (live) { S.calc = { id: live.id, name: live.name, revision: live.revision, params: JSON.stringify(live.params) }; S.savedSource = live.source; } else S.calc = null; }
-    $("calc-name").value = old.name || (finance() ? "" : "Pressure watch"); editor.setValue(old.source || (finance() ? FINANCE_STARTER : STARTER)); editor.clearHistory(); clearTimeout(timer);
-    fillBuilder(); showRanges(); showLayouts(); libraryBuilt = functionsBuilt = false; showRight(S.rightTab); showHelp(); $("sel-well").value = S.well; $("chart-note").textContent = ""; $("params").replaceChildren(); $("problems").replaceChildren(); S.page.showMode();
+    if (finance()) { for (const k of Object.keys(S.series)) if (k.startsWith("tag:") && !S.tagByName[k.slice(4)]) delete S.series[k]; dropEmptyAxes(); } // field streams left here by an interrupted switch
+    if (S.calc) { if (live) { S.calc = { id: live.id, name: live.name, revision: live.revision, params: JSON.stringify(live.params) }; S.savedSource = live.source; } else S.calc = null; }
+    $("calc-name").value = old.name || (finance() ? "" : "Pressure watch"); editor.setValue(old.source || (finance() ? FINANCE_STARTER : STARTER)); editor.clearHistory(); showSide();
   }
+  /** The parts of the page that differ between the sides. */
+  function showSide() {
+    clearTimeout(timer); fillBuilder(); showRanges(); showLayouts(); libraryBuilt = functionsBuilt = false; showRight(S.rightTab); showHelp(); $("sel-well").value = S.well; $("chart-note").textContent = ""; $("params").replaceChildren(); $("problems").replaceChildren(); S.page.showMode();
+  }
+  /** The side on screen, kept until the other side has drawn, so a failed switch can go back without asking the server for anything. */
+  const SIDE = ["mode", "well", "ref", "bars", "raw", "rawWell", "result", "resultCode", "signals", "view", "why", "fleet", "compare", "cut", "params", "calc", "savedSource", "applied", "calcOn", "axes", "series", "hiddenAuto", "stateLine", "showRibbon"];
+  const keepSide = () => ({ fields: Object.fromEntries(SIDE.map((k) => [k, S[k]])), tags: { ...S.tagByName }, view: S.page.view, text: editor.getValue(), history: editor.getHistory(), name: $("calc-name").value, saved: S.saved[S.mode] });
+  function goBack() {
+    const was = leaving; leaving = null; if (!was) return;
+    S.run += 1; Object.assign(S, was.fields); S.page.view = was.view;
+    for (const n of Object.keys(S.tagByName)) delete S.tagByName[n]; Object.assign(S.tagByName, was.tags);
+    fire("recall", was.saved); editor.setValue(was.text); editor.setHistory(was.history); $("calc-name").value = was.name;
+    showSide(); fire("mode"); saveNote(); remember();
+    if (S.token && S.result) { renderParams(); draw(); renderAxes(); renderLeft(); fire("ran"); } // signed out, the next sign-in draws it
+  }
+  const SIDES = { ops: "Operations", finance: "Finance" };
+  const cannotOpen = (mode, e) => (e.name === "AbortError" ? e : new Error(`${SIDES[mode]} could not be opened. ${e.message} Press ${SIDES[mode]} to try again.`));
+  let leaving = null, switches = 0;
   async function setMode(mode) {
-    if (mode === S.mode) return;
-    S.run += 1; clearTimeout(saveTimer); stopReplay(); S.saved[S.mode] = snapshot(); S.mode = mode; fire("well");
-    await useMode(); fire("mode"); saveNote(); await run();
+    const turn = ++switches; // the last click wins
+    if (leaving && leaving.fields.mode === mode) { goBack(); return; } // changed their mind before the other side drew
+    if (mode === S.mode) { if (!S.result) await run(); return; }
+    let side; try { side = await loadSide(mode, S.opsRef, true); } catch (e) { if (turn !== switches) return; throw cannotOpen(mode, e); }
+    if (turn !== switches) return;
+    S.saved[S.mode] = snapshot(); leaving = leaving || keepSide();
+    S.run += 1; clearTimeout(saveTimer); stopReplay(); fire("well"); applySide(side); fire("mode"); saveNote(); await run();
+    if (turn === switches && $("banner").textContent.startsWith(`${SIDES[mode]} could not be opened.`)) banner("");
   }
 
   async function enter() {
     const [ref, fns, forms] = await Promise.all([api("/sandbox/workbench"), api("/sandbox/functions"), api("/sandbox/formulas")]);
+    const first = !editor; let side = null, market = null, failed = null;
+    if (first) { const old = recall(); S.saved = { ops: old, finance: old.finance }; S.mode = old.mode === "finance" ? "finance" : "ops"; }
+    try { if (first) side = await loadSide(S.mode, ref, finance()); else if (finance()) market = await marketOf(S.well); } catch (e) {
+      if (e.name === "AbortError" || !finance()) throw e;
+      failed = cannotOpen("finance", e); if (!first) S.saved.finance = snapshot(); // Finance keeps its code, and the page opens on Operations
+      S.mode = "ops"; side = await loadSide("ops", ref, false);
+    }
+    await refreshLayouts();
     S.ref = S.opsRef = ref; S.functions = fns.functions; S.formulas = forms.formulas;
     for (const f of S.functions) for (const n of [f.name, ...f.aliases]) S.fnByName[n] = f;
     for (const t of ref.tags) for (const n of t.names) S.tagByName[n] = t;
     $("auth").hidden = true; $("app").hidden = false; $("learn-wrap").hidden = $("panel-buttons").hidden = false; $("btn-signout").hidden = false; banner("");
-    if (!editor) {
-      const old = recall();
-      S.saved = { ops: old, finance: old.finance }; S.mode = old.mode === "finance" ? "finance" : "ops"; S.fav = old.fav || []; S.recent = old.recent || [];
+    if (first) {
+      const old = S.saved.ops; S.fav = old.fav || []; S.recent = old.recent || [];
       S.streamsOpen = old.streamsOpen !== false; S.panel = old.panel === undefined ? (innerWidth >= 1500 ? "code" : null) : old.panel; S.learn = Boolean(old.learn);
       if (old.right) $("app").style.setProperty("--right", old.right);
       fill($("sel-well"), ref.wells.map((w) => h("option", { value: w.well, selected: w.well === S.well }, w.name)));
@@ -1049,9 +1099,9 @@ overlay_state(PRESSURE_STATE, style="background_and_ribbon")
       $("chart").addEventListener("pointerdown", () => { chart.held = true; });
       addEventListener("pointerup", () => { if (!chart.held) return; chart.held = false; if (S.result && S.view.name === null) setTimeout(draw, 30); });
       chart.getZr().on("click", guard(async (e) => { if (!S.result.states.length || !rows.some((r, i) => r.type === "main" && chart.containPixel({ gridIndex: i }, [e.offsetX, e.offsetY]))) return; const exact = chart.convertFromPixel({ xAxisIndex: 0 }, e.offsetX), slack = Math.max(STEP, (S.view.end - S.view.start) / 100), t = S.hover && Math.abs(S.hover - exact) <= slack ? S.hover : S.result.start + Math.round((exact - S.result.start) / STEP) * STEP; if (t >= S.result.start && t < cutTime()) await askWhy(S.why && S.result.states.some((s) => s.key === S.why.state) ? S.why.state : S.result.states[0].key, t); }));
-      await refreshLayouts(); await useMode();
-    } else { await useRef(); S.page.showMode(); await refreshLayouts(); }
-    fire("enter"); saveNote(); await run();
+    }
+    if (side) { applySide(side); if (!first) fire("mode"); } else { applyRef(market); S.page.showMode(); }
+    fire("enter"); saveNote(); await run(); if (failed) throw failed;
   }
 
   $("auth-form").addEventListener("submit", guard(async (e) => {
