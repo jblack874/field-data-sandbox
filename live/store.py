@@ -13,7 +13,7 @@ from live.bars import FIFTEEN, MINUTE, VolumeBars
 from live.calculated import CALCULATED
 from live.contract import Reading
 from live.generator import STREAMS
-from live.state import batch_results
+from live.state import BetaState, batch_results
 
 DAY = 86_400_000
 SCHEMA = """
@@ -158,10 +158,14 @@ class Store(Reader):
         self.start_ms, self.until_ms, self.quick, self.total = self.db.execute(
             "SELECT start_ms,until_ms,quick,total FROM runtime").fetchone()
 
+        # Additive to version 1. One immutable series of quarter-hour closes per numeric field.
+        self.db.execute("""CREATE TABLE IF NOT EXISTS b33_history(
+            stream TEXT PRIMARY KEY, end_ms INTEGER, closes TEXT) WITHOUT ROWID""")
+        self.seeded = self.has_field_history()
         # The first publishable close stays fixed even when replay starts on an older day.
         self.b33_after = (self.read_state() or {}).get("b33_after", self.start_ms)
         if self.db.execute("""SELECT 1 FROM checkpoint WHERE bar_type='TIME_15M'
-                             AND json_type(state_json,'$.attention') IS NULL LIMIT 1""").fetchone():
+                             AND json_type(state_json,'$.attention.momentum') IS NULL LIMIT 1""").fetchone():
             with self.transaction():
                 self.begin_tick(self.until_ms)
                 self.b33_after = self.until_ms
@@ -169,37 +173,69 @@ class Store(Reader):
                                 (self.b33_after,))
                 self._upgrade_attention()
 
-    def _upgrade_attention(self):
-        """Rebuild pre-B33 windows from retained bars, even after raw samples expire.
+    def has_field_history(self):
+        return self.db.execute("SELECT 1 FROM b33_history LIMIT 1").fetchone() is not None
 
-        Called inside the writer transaction on upgrade or rewind to a legacy anchor.
-        Fill numeric history only. Never emit retroactive alarms or notifications.
-        """
-        legacy = self.db.execute("""SELECT stream,state_json FROM checkpoint WHERE bar_type='TIME_15M'
-                                  AND json_type(state_json,'$.attention') IS NULL""").fetchall()
-        for stream, saved in legacy:
+    def seed_field_history(self, histories):
+        """Save only the prefix before the first measured bar. Keep raw and Q17 counts intact."""
+        end = self.start_ms - self.start_ms % FIFTEEN
+        for stream, closes in histories:
+            first = self.db.execute("""SELECT open_ts FROM bars
+                WHERE stream=? AND bar_type='TIME_15M' ORDER BY close_ts LIMIT 1""", (stream,)).fetchone()
+            overlap = max(0, (end - first[0]) // FIFTEEN) if first else 0
+            if overlap:
+                closes = closes[:-overlap]
+            self.db.execute("INSERT INTO b33_history VALUES(?,?,?)",
+                            (stream, end - overlap * FIFTEEN, encode(closes)))
+        # A previously running worker must never notify for pre-upgrade bars on replay.
+        self.b33_after = self.latest()
+        self._upgrade_attention()
+
+    def _upgrade_attention(self):
+        """Restore pre-B33 or pre-seed snapshots without emitting historical events."""
+        state = self.read_state() or {}
+        needs_seed = not state.get("field_history") and self.has_field_history()
+        targets = {r[0] for r in self.db.execute("""SELECT stream FROM checkpoint
+            WHERE bar_type='TIME_15M' AND json_type(state_json,'$.attention.momentum') IS NULL""")}
+        if needs_seed:
+            targets.update(r[0] for r in self.db.execute("SELECT stream FROM b33_history"))
+        for stream in sorted(targets):
             alarm = Attention()
+            seed = self.db.execute("SELECT end_ms,closes FROM b33_history WHERE stream=?", (stream,)).fetchone()
+            if seed:
+                for close in json.loads(seed[1]):
+                    alarm.step(close)
             rows = self.db.execute("""SELECT b.bar_id,b.close,r.outputs FROM bars b
                 JOIN results r USING(bar_id) WHERE b.stream=? AND b.bar_type='TIME_15M'
                 ORDER BY b.close_ts""", (stream,))
             for bar_id, close, payload in rows:
                 outputs = json.loads(payload)
-                flag = alarm.step(close, outputs["rsi_slow"], outputs["is_frozen"])
-                if "B33" not in outputs:
+                flag = alarm.step(close)
+                if "B33" not in outputs or outputs["B33"] is not flag:
                     outputs["B33"] = flag
                     self.db.execute("UPDATE results SET outputs=? WHERE bar_id=?", (encode(outputs), bar_id))
-            updated = json.loads(saved)
+            saved = self.db.execute("""SELECT state_json FROM checkpoint
+                WHERE stream=? AND bar_type='TIME_15M'""", (stream,)).fetchone()
+            if saved:
+                updated = json.loads(saved[0])
+            else:
+                updated = BetaState().save()
+                updated["last_close_ts"] = seed[0]
             updated["attention"] = alarm.save()
-            self.db.execute("UPDATE checkpoint SET state_json=? WHERE stream=? AND bar_type='TIME_15M'",
-                            (encode(updated), stream))
+            self.db.execute("INSERT OR REPLACE INTO checkpoint VALUES(?,'TIME_15M',?,?)",
+                            (stream, updated["last_close_ts"], encode(updated)))
+        if needs_seed:
+            self.db.execute("""UPDATE states SET state_json=json_set(state_json,
+                '$.field_history',1,'$.b33_after',?)""", (self.b33_after,))
 
     def transaction(self):
         return self.db
 
     def begin_tick(self, expected):
         self.db.execute("BEGIN IMMEDIATE")
-        if self.latest() != expected:
-            raise RuntimeError("Another worker has moved the live clock. Close the extra worker and reopen the file.")
+        # Prewarming replaces checkpoints without advancing the clock.
+        if self.latest() != expected or self.seeded != self.has_field_history():
+            raise RuntimeError("Another worker changed the clock or field history. Close the extra worker and reopen the file.")
 
     def schedule(self, event, at_ms, duration_ms):
         self.db.execute("INSERT OR IGNORE INTO injections VALUES (:event,:at_ms,:duration_ms)",
@@ -257,6 +293,8 @@ class Store(Reader):
             :ts,:rule,:device,:kind,:state,:previous,:value,:why)""", (asdict(e) for e in events))
         self.db.executemany("""INSERT INTO texts VALUES(:ts,:rule,'local_log')""",
                             ({"ts": e.ts, "rule": e.rule} for e in events if e.kind in ("notify", "signal_lost")))
+        if self.has_field_history():
+            state = dict(state, field_history=1)
         if self.b33_after > self.start_ms:
             state = dict(state, b33_after=self.b33_after)
         self.db.execute("INSERT OR REPLACE INTO states VALUES(1,:state)", {"state": encode(state)})
@@ -295,6 +333,11 @@ class Store(Reader):
     def retained_start(self, until):
         return max(self.start_ms, until - until % DAY - 7 * DAY)
 
+    def prior_attention_edges(self, start, end):
+        """Edges already published before the upgrade, on the closed-bar clock."""
+        return self.db.execute("""SELECT substr(rule,5),kind FROM events
+            WHERE ts>? AND ts<=? AND rule GLOB 'B33/*' ORDER BY ts""", (start, min(end, self.b33_after)))
+
     def rewind(self, start):
         """Clear only replayable outputs. Retained raw samples remain the source of truth."""
         anchor = self.db.execute("SELECT state_json,checkpoints FROM snapshots WHERE ts=:ts", {"ts": start}).fetchone()
@@ -308,8 +351,9 @@ class Store(Reader):
         self.db.execute("DELETE FROM results WHERE bar_id NOT IN (SELECT bar_id FROM bars)")
         self.db.execute("""DELETE FROM readings WHERE ts>=:start AND stream IN
                            (SELECT stream FROM streams WHERE calculated=1)""", args)
-        # A B33 edge exactly at midnight closed the prior bar, already in the anchor.
-        self.db.execute("DELETE FROM events WHERE ts>:start OR (ts=:start AND rule NOT GLOB 'B33/*')", args)
+        # Keep the anchor's closing edge and any pre-upgrade edges we cannot republish.
+        self.db.execute("""DELETE FROM events WHERE ts>=:start
+            AND (rule NOT GLOB 'B33/*' OR ts>:cut)""", dict(args, cut=max(start, self.b33_after)))
         self.db.execute("DELETE FROM texts WHERE ts>=:start", args)
         self.db.execute("DELETE FROM checkpoint")
         self.db.execute("DELETE FROM states")
@@ -317,7 +361,7 @@ class Store(Reader):
             self.db.execute("INSERT INTO states VALUES(1,:state)", {"state": anchor[0]})
             self.db.executemany("""INSERT INTO checkpoint VALUES(
                 :stream,:bar_type,:last_close_ts,:state_json)""", json.loads(anchor[1]))
-            self._upgrade_attention()
+        self._upgrade_attention()
 
     def audit(self):
         """Recount every scheduled input, rebuild the bars, then recalculate with the batch library."""
@@ -357,10 +401,15 @@ class Store(Reader):
                LEFT JOIN results r ON b.bar_id=r.bar_id ORDER BY b.stream,b.bar_type,b.close_ts,b.sequence""")
         checked = non_null = live_actual = bad = checked_bars = 0
         b33_checked = b33_known_live = b33_mismatches = 0
-        for (_, bar_type), history in groupby(rows, key=lambda r: (r[0], r[1])):
+        field_known = set()
+        for (stream, bar_type), history in groupby(rows, key=lambda r: (r[0], r[1])):
             group = list(history)
             checked_bars += len(group)
-            reference = batch_results([r[2] for r in group], time_bars=bar_type == "TIME_15M")
+            seed = None
+            if bar_type == "TIME_15M":
+                seed = self.db.execute("SELECT closes FROM b33_history WHERE stream=?", (stream,)).fetchone()
+            reference = batch_results([r[2] for r in group], time_bars=bar_type == "TIME_15M",
+                                      attention_prefix=json.loads(seed[0]) if seed else ())
             for i, row in enumerate(group):
                 got = json.loads(row[3]) if row[3] else {}
                 for name, series in reference.items():
@@ -374,6 +423,8 @@ class Store(Reader):
                                 or (known and abs(got[name] - value) > 1e-9))
                     bad += int(mismatch)
                     if name == "B33":
+                        if live and seed:
+                            field_known.add(stream)
                         b33_checked += 1
                         b33_known_live += int(live)
                         b33_mismatches += int(mismatch)
@@ -381,6 +432,7 @@ class Store(Reader):
         return {"expected": expected, "counted": counted, "missing": missing, "duplicates": duplicates,
                 "bad_bars": bad_bars, "checked_bars": checked_bars, "bad_results": bad + orphaned,
                 "checked_results": checked, "numeric_results": non_null, "live_numeric_results": live_actual,
+                "b33_field_streams_known": len(field_known),
                 "b33_checked": b33_checked, "b33_known_live": b33_known_live, "b33_mismatches": b33_mismatches,
                 "warmup_readings": warm["readings"], "warmup_bars": warm["bars"], "events": self.events(),
                 "ok": not (missing or duplicates or bad_bars or bad or orphaned)}

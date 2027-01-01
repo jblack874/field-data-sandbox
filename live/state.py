@@ -8,7 +8,7 @@ from copy import deepcopy
 
 import numpy as np
 
-from live.attention import Attention
+from live.attention import Attention, wilder
 
 TRANSITION = np.array([[1, 1, .5], [0, .94, 1], [0, 0, .85]])
 NOISE = np.diag([1, 1.5, .5]) * .05
@@ -91,9 +91,7 @@ class BetaState:
     def _wilder(self, change, result):
         pulls = []
         for (period, name), pair in zip(((14, "rsi"), (6, "rsi_fast"), (21, "rsi_slow")), self.averages):
-            k = 1 / min(self.seen, period)
-            pair[0] += k * (max(change, 0.) - pair[0])
-            pair[1] += k * (max(-change, 0.) - pair[1])
+            pair[:] = wilder(*pair, change, self.seen, period)
             gain, loss = pair
             if self.seen < period or gain + loss <= 1e-12:
                 continue
@@ -152,7 +150,7 @@ class BetaState:
         result["rarity"] = self.raw_rank.step(value)
         result["band_rarity"] = self.band_rank.step(result["resistance_band"])
         if self.attention is not None:
-            result["B33"] = self.attention.step(value, result["rsi_slow"], result["is_frozen"])
+            result["B33"] = self.attention.step(value)
         return result
 
     def save(self):
@@ -186,7 +184,7 @@ class BetaState:
         return self
 
 
-def batch_results(values, *, time_bars=True):
+def batch_results(values, *, time_bars=True, attention_prefix=()):
     """Independent audit. Call the Workbench library once per output and history."""
     from types import SimpleNamespace
     from calc.functions import REGISTRY
@@ -207,5 +205,6 @@ def batch_results(values, *, time_bars=True):
     out["band_rarity"] = evaluate("rarity", out["resistance_band"])
     if time_bars:
         from calc.beta_attention import compute_attention
-        out["B33"] = compute_attention(x, out["rsi_slow"], out["is_frozen"])["B33"]
+        history = np.concatenate((attention_prefix, x))
+        out["B33"] = compute_attention(history)["B33"][len(attention_prefix):]
     return out

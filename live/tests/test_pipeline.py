@@ -32,7 +32,10 @@ def test_catalog_and_chunk_independent_generator():
 
 
 def test_plan_section_four_with_paused_qualification_and_wall_time_notify():
-    rule = Rule(CONFIG["rules"][0], "20003", 10000)
+    # Keep the original timer example independent of deployed signal rules.
+    rule = Rule(dict(name="timer_fixture", state="HIGH", direction="high",
+                     enter=100, enter_for="30s", clear=85, clear_for="20s",
+                     notify_after="60s"), "fixture", 10000)
     values = [80, 105, 110, 120, 130, 90, None, 95, 120, 125, 84, 80, 90, 84, 82, 80]
     got = []
     for i, value in enumerate(values):
@@ -45,6 +48,25 @@ def test_plan_section_four_with_paused_qualification_and_wall_time_notify():
         rule.step(i * 10000 + 200000, v)
         states.append(rule.state)
     assert states == ["NORMAL"] * 4 + ["HIGH"] * 4 + ["NORMAL"]
+
+
+def test_only_test_bench_has_fixed_limits_and_retired_timers_do_not_resume():
+    assert [spec["name"] for spec in CONFIG["rules"]] == ["test_drop"]
+    rules = Rules()
+    assert set(rules.rules) == {"90001.BT_HARD_DROP", "90001.BT_V_SNAP", "90001.BT_STEADY"}
+    saved = rules.save()
+    saved["timers"]["20003.DP_AVG"] = dict(active=True, entered=0)
+    saved["timers"]["90001.BT_HARD_DROP"] = dict(active=True, entered=0)
+    rules.load(saved)
+    assert "20003.DP_AVG" not in rules.save()["timers"]
+    events = []
+    for ts in range(0, 450000, 5000):
+        derived, changes = rules.step(ts, [Reading("20003.F7", ts, 250),
+                                           Reading("20003.F8", ts, 90),
+                                           Reading("90001.BT_HARD_DROP", ts, 180)])
+        events.extend((e.rule, e.kind) for e in changes)
+    assert derived == [Reading("20003.DP_AVG", ts, 160)]
+    assert events == [("test_drop/90001.BT_HARD_DROP", "notify")]
 
 
 def test_status_precedence_and_one_outage_alert_per_device():

@@ -25,7 +25,7 @@ Last tested version: commit `6802b6e`. It passed 764 tests on Python 3.14 and 24
 | Works | Not done yet |
 |---|---|
 | Any of 508 streams on one chart, with a formula put on it from a menu | The page does not show the live worker's readings. **Play as live** replays the history file |
-| Building, saving and editing your own formulas. The [live worker](live/README.md#b33-attention-alarm) records B33 alongside the two fixed-limit rules | Showing the worker’s B33 state on the page |
+| Building, saving and editing your own formulas. The [live worker](live/README.md#b33-attention-alarm) checks each numeric field stream against its own history with B33 | Showing the worker’s B33 state on the page |
 | A tooltip on every formula, with its code in four forms | A full nine-hour night on Windows |
 | History in SQLite, and a synthetic live feed every 2 to 30 seconds | Texts, hosting and real data |
 

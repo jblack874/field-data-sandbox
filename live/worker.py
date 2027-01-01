@@ -6,6 +6,7 @@ from itertools import groupby
 import math
 import time
 
+from live.attention import HISTORY_BARS
 from live.bars import FIFTEEN, MINUTE, TimeBars, VolumeBars
 from live.contract import Reading
 from live.generator import Generator, STREAMS
@@ -58,36 +59,44 @@ class Worker:
                     self.minutes.add(r)
 
     def prewarm(self, bars=48):
-        """Load prior, fully measured UTC bars for a few representative streams before starting the clock."""
-        warm = self.store.warmup()
-        if warm["readings"]:
-            return warm
-        if self.until_ms != self.start_ms or not 1 <= bars <= 2880:
-            raise ValueError("Seed between 1 and 2880 bars before the first tick.")
-        streams = {"20003.F7", "20003.F8", "90001.BT_STEADY", "90001.BT_GAPS", "90001.BT_HARD_DROP"}
+        """Prepare the synthetic source once. External ingest stays unseeded unless requested."""
+        if self.store.seeded:
+            return self.store.warmup()
+        if not 1 <= bars <= 2880:
+            raise ValueError("Seed between 1 and 2880 full sample bars.")
         end = self.start_ms - self.start_ms % FIFTEEN
-        history, outputs, dirty = [], {}, {}
         with self.store.transaction():
             self.store.begin_tick(self.until_ms)
-            for start in range(end - bars * FIFTEEN, end, FIFTEEN):
-                samples = self.generator.readings(start, start + FIFTEEN, streams=streams)
-                self.store.append(samples)
-                clock = TimeBars(start)
-                for r in samples:
-                    clock.add(r)
-                for bar in clock.advance(start + FIFTEEN):
-                    history.append(bar)
-                    key = (bar.stream, bar.bar_type)
-                    if key not in dirty:
-                        dirty[key] = BetaState()
-                    outputs[bar.bar_id] = dirty[key].step(bar.close_ts, bar.close)
-            checkpoints = ({"stream": k[0], "bar_type": k[1], "last_close_ts": end,
-                            "state_json": encode(value.save())} for k, value in dirty.items())
-            self.store.save(self.start_ms, 0, {"rules": self.rules.save(), "volume": {}},
-                            [], history, outputs, checkpoints, [])
-            self.store.anchor(self.start_ms)
-        self.beta.update(dirty)
+            fresh = self.until_ms == self.start_ms
+            if fresh and not self.store.warmup()["bars"]:
+                self._measured_history(end, bars)
+            self.store.seed_field_history(self.generator.prior_closes(end, HISTORY_BARS))
+            if fresh:
+                self.store.anchor(self.start_ms)
+        self.store.seeded = True
+        self._restore(self.until_ms, self.total)
         return self.store.warmup()
+
+    def _measured_history(self, end, bars):
+        """Keep the original five full-sample histories for the other live calculations."""
+        streams = {"20003.F7", "20003.F8", "90001.BT_STEADY", "90001.BT_GAPS", "90001.BT_HARD_DROP"}
+        history, outputs, dirty = [], {}, {}
+        for start in range(end - bars * FIFTEEN, end, FIFTEEN):
+            samples = self.generator.readings(start, start + FIFTEEN, streams=streams)
+            self.store.append(samples)
+            clock = TimeBars(start)
+            for r in samples:
+                clock.add(r)
+            for bar in clock.advance(start + FIFTEEN):
+                history.append(bar)
+                key = (bar.stream, bar.bar_type)
+                if key not in dirty:
+                    dirty[key] = BetaState()
+                outputs[bar.bar_id] = dirty[key].step(bar.close_ts, bar.close)
+        checkpoints = ({"stream": k[0], "bar_type": k[1], "last_close_ts": end,
+                        "state_json": encode(value.save())} for k, value in dirty.items())
+        self.store.save(self.start_ms, 0, {"rules": self.rules.save(), "volume": {}},
+                        [], history, outputs, checkpoints, [])
 
     def trigger(self, event, at_ms, duration_ms):
         if at_ms < self.until_ms:
@@ -100,6 +109,13 @@ class Worker:
     def _apply(self, rows, end, stats, *, replay=False):
         derived, events, minutes, finished = [], [], [], []
         outputs, dirty = {}, {}
+        if replay and self.until_ms < self.store.b33_after:
+            # Reproduce the original latch before allowing new transitions through.
+            for name, kind in self.store.prior_attention_edges(self.until_ms, end):
+                if kind == "enter":
+                    self.rules.attention.add(name)
+                else:
+                    self.rules.attention.discard(name)
 
         def publish(bars):
             for bar in bars:
@@ -222,6 +238,7 @@ def main():
     args = parser.parse_args()
     try:
         with Worker(args.db) as worker:
+            worker.prewarm()
             while True:
                 worker.tick(int(time.time() * 1000))
                 time.sleep(1)

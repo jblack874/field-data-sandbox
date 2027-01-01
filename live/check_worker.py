@@ -5,6 +5,7 @@ import sys
 import tempfile
 import time
 
+from live.generator import FIELD_STREAMS
 from live.worker import Worker
 
 START = 1780271940000
@@ -64,6 +65,7 @@ def run(folder):
                  slowest_batch_ms=round(slowest, 2), database_mib=round(size / 1024 ** 2, 2),
                  worker_peak_mib=memory, peak_with_audit_mib=peak_mib(), elapsed_s=round(time.monotonic() - began, 2))
     audit["ok"] = (audit["ok"] and audit["live_numeric_results"] > 0 and replay_writes == 0
+                   and audit["b33_field_streams_known"] == len(FIELD_STREAMS)
                    and steady == 0 and all(d is not None for d in delays.values()))
     return audit
 
